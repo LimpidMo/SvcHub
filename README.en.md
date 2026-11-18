@@ -86,6 +86,7 @@ Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https:
 - [Patrol Keep-alive](https://limpidmo.github.io/SvcHub/en/guide/keepalive) — patrol interval and service keep-alive
 - [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) — Termux and binary service examples
 - [Termux Service](https://limpidmo.github.io/SvcHub/en/guide/termux) · [Binary Service](https://limpidmo.github.io/SvcHub/en/guide/binary) — configuration reference
+- [Update Config](https://limpidmo.github.io/SvcHub/en/guide/update) — binary update JSON configs
 - [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) · [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) — usage notes and troubleshooting
 - [Changelog](https://limpidmo.github.io/SvcHub/guide/changelog) — release history
 

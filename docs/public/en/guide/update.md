@@ -1,0 +1,164 @@
+# Update Configuration
+
+This page collects update configurations for common binary services — import them in the WebUI. The paths match the folder layout described in [Binary Service](/en/guide/binary).
+
+## How to use
+
+1. Open the "Settings" page → "Binary Update" section
+2. Click "Import" and paste the JSON below (a single object or an array; an array imports several entries at once)
+3. Save; entries with auto update enabled will download, verify, replace and probe automatically when a new version is found, rolling back on failure
+
+Import replaces by name by default: same-name entries update their fields while the device keeps its existing version records, and other entries stay untouched; the import dialog also offers "overwrite".
+
+Auto update and linked services are disabled in these configs by default — after importing, turn on the switch and link the matching service yourself if you need them.
+
+## Fields
+
+| Field | Required | Description |
+|---|---|---|
+| `name` | Yes | Entry name, `A-Z a-z 0-9 . _ -` only; also used to match the linked service |
+| `repo` | Yes | GitHub repository as `owner/repo` |
+| `asset` | Yes | Release asset filename; supports `{ver}` (version without leading v) and `{tag}` (full tag) |
+| `target` | Yes | Target file path relative to the service directory (e.g. `./memos/memos`); must not start with `/` or contain `..` |
+| `mode` | No | Extraction mode: `file` for a single file from the archive (default), `dir` to extract into the target's folder, `raw` when the download is the binary itself |
+| `svc` | No | Linked binary service name; it is stopped, started and probed during updates; leave empty to replace files only |
+| `vercmd` | No | Version query **argument** (e.g. `--version`; the actual command is `<target> <vercmd>`); leave empty to try common ones |
+| `auto` | No | `true` updates automatically when a new version is found; defaults to `false` |
+
+Installed and latest versions are recorded automatically — no need to fill them in.
+
+## Individual entries
+
+### Memos
+
+```json
+{
+  "name": "memos",
+  "repo": "usememos/memos",
+  "asset": "memos_{ver}_linux_arm64.tar.gz",
+  "target": "./memos/memos",
+  "mode": "file",
+  "svc": "memos",
+  "vercmd": "--version",
+  "auto": false
+}
+```
+
+### RustDesk Server
+
+```json
+{
+  "name": "rustdesk-server",
+  "repo": "rustdesk/rustdesk-server",
+  "asset": "rustdesk-server-linux-arm64v8.zip",
+  "target": "./rustdesk-server/hbbr",
+  "mode": "dir",
+  "svc": "",
+  "vercmd": "--version",
+  "auto": false
+}
+```
+
+### EasyTier
+
+```json
+{
+  "name": "easytier",
+  "repo": "EasyTier/EasyTier",
+  "asset": "easytier-linux-aarch64-v{ver}.zip",
+  "target": "./easytier/easytier-core",
+  "mode": "dir",
+  "svc": "",
+  "vercmd": "--version",
+  "auto": false
+}
+```
+
+### Stash
+
+```json
+{
+  "name": "stash",
+  "repo": "stashapp/stash",
+  "asset": "stash-linux-arm64v8",
+  "target": "./stash/stash",
+  "mode": "file",
+  "svc": "",
+  "vercmd": "--version",
+  "auto": false
+}
+```
+
+### Mihomo
+
+```json
+{
+  "name": "mihomo",
+  "repo": "MetaCubeX/mihomo",
+  "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+  "target": "./mihomo/mihomo",
+  "mode": "file",
+  "svc": "",
+  "vercmd": "-v",
+  "auto": false
+}
+```
+
+## Combined configuration
+
+Import everything at once:
+
+```json
+[
+  {
+    "name": "memos",
+    "repo": "usememos/memos",
+    "asset": "memos_{ver}_linux_arm64.tar.gz",
+    "target": "./memos/memos",
+    "mode": "file",
+    "svc": "memos",
+    "vercmd": "--version",
+    "auto": false
+  },
+  {
+    "name": "rustdesk-server",
+    "repo": "rustdesk/rustdesk-server",
+    "asset": "rustdesk-server-linux-arm64v8.zip",
+    "target": "./rustdesk-server/hbbr",
+    "mode": "dir",
+    "svc": "",
+    "vercmd": "--version",
+    "auto": false
+  },
+  {
+    "name": "easytier",
+    "repo": "EasyTier/EasyTier",
+    "asset": "easytier-linux-aarch64-v{ver}.zip",
+    "target": "./easytier/easytier-core",
+    "mode": "dir",
+    "svc": "",
+    "vercmd": "--version",
+    "auto": false
+  },
+  {
+    "name": "stash",
+    "repo": "stashapp/stash",
+    "asset": "stash-linux-arm64v8",
+    "target": "./stash/stash",
+    "mode": "file",
+    "svc": "",
+    "vercmd": "",
+    "auto": false
+  },
+  {
+    "name": "mihomo",
+    "repo": "MetaCubeX/mihomo",
+    "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+    "target": "./mihomo/mihomo",
+    "mode": "file",
+    "svc": "",
+    "vercmd": "-v",
+    "auto": false
+  }
+]
+```

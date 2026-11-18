@@ -52,7 +52,8 @@ export default defineConfig({
               text: '服务配置参考',
               items: [
                 { text: 'Termux 服务', link: '/guide/termux' },
-                { text: '二进制服务', link: '/guide/binary' }
+                { text: '二进制服务', link: '/guide/binary' },
+                { text: '更新配置', link: '/guide/update' }
               ]
             },
             {
@@ -114,7 +115,8 @@ export default defineConfig({
               text: 'Service Configuration',
               items: [
                 { text: 'Termux Service', link: '/en/guide/termux' },
-                { text: 'Binary Service', link: '/en/guide/binary' }
+                { text: 'Binary Service', link: '/en/guide/binary' },
+                { text: 'Update Config', link: '/en/guide/update' }
               ]
             },
             {

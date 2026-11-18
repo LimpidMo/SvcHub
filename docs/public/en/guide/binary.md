@@ -524,4 +524,22 @@ chmod +x ./beszel
 ./beszel serve
 ```
 
+## Aria2 Next downloader
+
+- **About**: a modern rebuild of aria2 that keeps aria2's command line, config files, session files and JSON-RPC compatibility while replacing the engine with mature libraries (libcurl / libtorrent and more); supports HTTP(S), SFTP, BitTorrent, ED2K, Metalink and HLS/DASH
+- **Download**: [AnInsomniacy/aria2-next](https://github.com/AnInsomniacy/aria2-next) — get the latest `aria2-next-X.X.X-android-arm64` (Android 7.0+ ARM64 build, no extraction needed) and rename it to `aria2-next`
+- **Name**: `aria2-next`
+- **Port**: `6800` (RPC; no web page — pair it with a frontend such as AriaNg)
+- **Service command**:
+
+```shell
+cd aria2-next
+chmod +x ./aria2-next
+./aria2-next --enable-rpc --rpc-listen-port=6800 --rpc-secret=replace-with-your-own-strong-secret --dir=/storage/emulated/0/Download --state-dir=./state
+```
+
+::: warning
+**Note**: the sample secret **must** be replaced with your own strong secret — do not copy it as-is. RPC listens on localhost only by default; add `--rpc-listen-all=true` for LAN access, and always pair public exposure with a strong secret. Task state lives in the `--state-dir` folder — switching it loses unfinished tasks; keep both `--dir` and the state folder fixed so tasks survive restarts.
+:::
+
 ## Coming soon

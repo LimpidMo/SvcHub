@@ -87,6 +87,7 @@
 - [巡检保活](https://limpidmo.github.io/SvcHub/guide/keepalive) — 巡检间隔与服务保活机制
 - [服务配置示例](https://limpidmo.github.io/SvcHub/guide/examples) — Termux 服务与二进制服务配置范例
 - [Termux 服务](https://limpidmo.github.io/SvcHub/guide/termux) · [二进制服务](https://limpidmo.github.io/SvcHub/guide/binary) — 两类服务的配置参考
+- [更新配置](https://limpidmo.github.io/SvcHub/guide/update) — 二进制服务更新 JSON 配置
 - [注意事项](https://limpidmo.github.io/SvcHub/guide/notes) · [常见问题](https://limpidmo.github.io/SvcHub/guide/faq) — 使用须知与排错
 - [更新日志](https://limpidmo.github.io/SvcHub/guide/changelog) — 各版本变更记录
 

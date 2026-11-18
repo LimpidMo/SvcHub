@@ -528,4 +528,22 @@ chmod +x ./beszel
 ./beszel serve
 ```
 
+## Aria2 Next 下载器
+
+- **介绍**：aria2 的现代化重制版，保留 aria2 的命令行、配置文件、会话与 JSON-RPC 兼容性，底层引擎换成 libcurl / libtorrent 等成熟库，支持 HTTP(S)、SFTP、BitTorrent、ED2K、Metalink、HLS/DASH
+- **下载**：[AnInsomniacy/aria2-next](https://github.com/AnInsomniacy/aria2-next)，下载最新 `aria2-next-X.X.X-android-arm64`（Android 7.0+ ARM64 专用，无需解压），重命名为 `aria2-next`
+- **名称**：`aria2-next`
+- **端口**：`6800`（RPC；无 Web 页，可配 AriaNg 等前端）
+- **服务命令**：
+
+```shell
+cd aria2-next
+chmod +x ./aria2-next
+./aria2-next --enable-rpc --rpc-listen-port=6800 --rpc-secret=请替换为你自己的强密钥 --dir=/storage/emulated/0/Download --state-dir=./state
+```
+
+::: warning
+**注意**：示例密钥**必须**改成自己的强密钥，不要直接照抄。RPC 默认仅监听本机，需要局域网访问时加 `--rpc-listen-all=true`，公网暴露务必配合强密钥。任务状态保存在 `--state-dir` 指定的目录，换目录会丢失未完成任务；下载目录 `--dir` 与状态目录建议固定，避免重启后任务失联。
+:::
+
 ## 敬请期待
