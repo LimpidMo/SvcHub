@@ -790,6 +790,9 @@ api_save_services() {
 	[ -n "$provided" ] || { json_fail '配置内容为空'; exit 1; }
 	write_services || { json_fail '配置写入失败'; exit 1; }
 	stop_removed_services "$old_ts" "$TERMUX_SERVICES" "$old_sv" "$BINARY_SERVICES"
+	# 二进制服务被删/改名后清理更新条目中的失效关联引用，免留孤儿（下次整单保存会被校验拒绝）
+	load_update_conf
+	update_prune_svc_refs
 	json_ok
 }
 

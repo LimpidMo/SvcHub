@@ -466,6 +466,29 @@ write_update_conf() {
 	return 0
 }
 
+# 供 saveservices 在删/改服务后调用，保持 update.conf 与 services.conf 一致。
+update_prune_svc_refs() {
+	local line name repo asset target mode svc ins vc uv auto changed=0 out=""
+	[ -n "$UPDATE_ENTRIES" ] || return 0
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		IFS='|' read -r name repo asset target mode svc ins vc uv auto <<UEOF
+$line
+UEOF
+		if [ -n "$svc" ] && ! printf '%s\n' "$BINARY_SERVICES" | awk -F'|' -v n="$svc" '$1 == n { f = 1; exit } END { exit !f }'; then
+			svc=""
+			changed=1
+		fi
+		out="${out:+$out
+}$name|$repo|$asset|$target|$mode|$svc|$ins|$vc|$uv|$auto"
+	done <<EOF
+$UPDATE_ENTRIES
+EOF
+	[ "$changed" = "1" ] || return 0
+	UPDATE_ENTRIES="$out"
+	write_update_conf || return 1
+}
+
 # 按名取更新条目行（7 段原样）；未找到返回 1。
 pick_update_entry() {
 	printf '%s\n' "$UPDATE_ENTRIES" | awk -F'|' -v n="$1" '$1 == n { print; exit }'
