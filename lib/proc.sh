@@ -39,6 +39,19 @@ compute_runset() {
 	} | detect_running
 }
 
+# 运行中服务的 pid 清单：输出 "kind name pid"（Termux 在前、二进制在后）；依赖 load_cfg_sh 后的两个服务列表。
+collect_running_pairs() {
+	local kind rows name port auto cmd endcmd pid
+	for kind in termux binary; do
+		if [ "$kind" = termux ]; then rows=$TERMUX_SERVICES; else rows=$BINARY_SERVICES; fi
+		printf '%s\n' "$rows" | while IFS='|' read -r name port auto cmd endcmd; do
+			[ -n "$name" ] || continue
+			pid=$(pidfile_alive "$RUNDIR/$name.pid") || continue
+			printf '%s %s %s\n' "$kind" "$name" "$pid"
+		done
+	done
+}
+
 # 采样一轮进程组占用：$1=内存页大小字节，$2="kind name pid" 行列表（换行分隔）。
 # 单次 awk 扫描全部 /proc 进程按 pgrp 分桶聚合（fork 数与服务数无关）：
 # ticks=utime+stime+cutime+cstime（Android USER_HZ=100，tick 数即厘秒数），rss 为组内成员求和换 KB。
@@ -82,6 +95,90 @@ pgroup_sample() {
 		}
 	}
 	'
+}
+
+# 采样运行中服务占用（间隔约 1s 两轮）：$1="kind name pid" 行列表；
+# 输出 "kind name pid cpu ramKB"（cpu 为百分比一位小数，ram 为 KB）。
+pgroup_usage_lines() {
+	local pairs=$1 pagesz t1 t2 u1f u2f
+	[ -n "$pairs" ] || return 0
+	pagesz=$(getconf PAGESIZE 2>/dev/null)
+	case "$pagesz" in ''|*[!0-9]*|0) pagesz=4096 ;; esac
+	t1=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
+	u1f="$RUNDIR/usage.$$.1" u2f="$RUNDIR/usage.$$.2"
+	pgroup_sample "$pagesz" "$pairs" > "$u1f"
+	sleep 1
+	t2=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
+	pgroup_sample "$pagesz" "$pairs" > "$u2f"
+	paste "$u1f" "$u2f" | U1=$t1 U2=$t2 awk '
+	{
+		if (NF < 10) next
+		cs = (ENVIRON["U2"] - ENVIRON["U1"]) * 100
+		if (cs < 1) cs = 1
+		c = ($9 - $4) / cs * 100
+		if (c < 0) c = 0
+		printf "%s %s %s %.1f %d\n", $1, $2, $3, c, $10
+	}'
+	rm -f "$u1f" "$u2f"
+}
+
+# 进程运行时长（秒）：/proc/<pid>/stat 的 starttime（rest 第 20 段）与 /proc/uptime 差值，进程消失回 0。
+# 真机 /proc/uptime 与 starttime 同基准；MSYS 沙盒两者基准不一致恒算出负值钳 0，仅真机数值有意义。
+proc_uptime_secs() {
+	local pid=$1 now up
+	now=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
+	case "$now" in ''|*[!0-9.]*) printf '0\n'; return 0 ;; esac
+	up=$(cat "/proc/$pid/stat" 2>/dev/null | UPNOW=$now awk '
+	BEGIN { now = ENVIRON["UPNOW"] + 0 }
+	{
+		pos = 0
+		for (i = length($0); i > 0; i--)
+			if (substr($0, i, 1) == ")") { pos = i; break }
+		if (pos == 0) next
+		nf = split(substr($0, pos + 2), f, " ")
+		if (nf < 22) next
+		up = now - f[20] / 100
+		if (up < 0) up = 0
+		printf "%d", up
+		exit
+	}
+	')
+	printf '%s\n' "${up:-0}"
+}
+
+# 摘要输出：$1=kind $2=服务行文本 $3=运行中元信息文件（每行 "kind name pid cpu ramKB uptimeSec"）。
+# 未运行输出 [stop]；运行中按表头顺序输出 pid | ram | cpu | uptime（时长紧凑格式：d h m s 取最高两级）。
+summary_print_services() {
+	local kind=$1 rows=$2 meta=$3
+	printf '%s\n' "$rows" | META_FILE="$meta" META_KIND="$kind" awk -F'|' '
+	function fmt_kb(kb) {
+		if (kb >= 1048576) return sprintf("%.2fGB", kb / 1048576)
+		if (kb >= 1024) return sprintf("%.1fMB", kb / 1024)
+		return kb "KB"
+	}
+	function fmt_up(s) {
+		s = s + 0
+		if (s >= 86400) return sprintf("%dd%dh", int(s / 86400), int(s % 86400 / 3600))
+		if (s >= 3600) return sprintf("%dh%dm", int(s / 3600), int(s % 3600 / 60))
+		if (s >= 60) return sprintf("%dm%ds", int(s / 60), int(s % 60))
+		return s "s"
+	}
+	BEGIN {
+		while ((getline line < ENVIRON["META_FILE"]) > 0) {
+			n = split(line, f, " ")
+			if (n >= 6 && f[1] == ENVIRON["META_KIND"]) {
+				pid[f[2]] = f[3]; cpu[f[2]] = f[4]; ram[f[2]] = f[5]; up[f[2]] = f[6]
+			}
+		}
+		close(ENVIRON["META_FILE"])
+	}
+	{
+		if ($1 == "") next
+		if ($1 in pid)
+			printf "  %s [running] %s | %s | %s%% | %s\n", $1, pid[$1], fmt_kb(ram[$1]), cpu[$1], fmt_up(up[$1])
+		else
+			printf "  %s [stop]\n", $1
+	}'
 }
 
 # 按服务类型启动：$1=kind(termux|binary) $2=名称 $3=命令文本。

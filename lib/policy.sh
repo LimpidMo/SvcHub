@@ -504,3 +504,181 @@ sync_wifi_service_policy() {
 	[ -n "$do_stop" ] && wifi_sync_stops "$group" "$names_list"
 	return 0
 }
+
+# ---------- 巡检轮（supervisor 周期巡检与 Manager Action 手动巡检共用） ----------
+
+# 巡检互斥锁：mkdir 原子建锁 + pid 文件，防止周期巡检与手动巡检并发重复拉起服务；
+# 持锁进程已退出（残锁）自动清理，最多等待 $1 秒（默认 5）。
+patrol_lock_acquire() {
+	local wait=${1:-5} lock="$RUNDIR/patrol.lock" pid empty=0 tries=0 max
+	case "$wait" in ''|*[!0-9]*) wait=5 ;; esac
+	max=$((wait * 2))
+	while :; do
+		if mkdir "$lock" 2>/dev/null; then
+			printf '%s\n' "$$" > "$lock/pid"
+			return 0
+		fi
+		read -r pid < "$lock/pid" 2>/dev/null
+		if [ -n "$pid" ]; then
+			kill -0 "$pid" 2>/dev/null || { rm -rf "$lock"; continue; }
+		else
+			# 建锁与写 pid 之间的极短间隙：连续 5 次为空（约 1s）视为残锁
+			empty=$((empty + 1))
+			if [ "$empty" -ge 5 ]; then rm -rf "$lock"; empty=0; continue; fi
+		fi
+		[ "$tries" -ge "$max" ] && return 1
+		sleep 0.5
+		tries=$((tries + 1))
+	done
+}
+
+patrol_lock_release() {
+	local lock="$RUNDIR/patrol.lock" pid
+	read -r pid < "$lock/pid" 2>/dev/null
+	[ "$pid" = "$$" ] && rm -rf "$lock"
+	return 0
+}
+
+# 巡检启动单类服务：$1=kind(termux|binary) $2=配置行列表 $3=运行中名字集合 $4=仅启名单(空=正常巡检)。
+# 名单模式（亮屏白名单恢复轮）：只处理名单内服务且不看 auto 标签（显式名单覆盖），名单外零输出；
+# 正常模式：仅 auto=start 且未运行才启动；Wi-Fi 策略兜底统一由 wifi_should_skip 判定
+# （定时停止窗已在轮首整轮跳过，此处不再重复判断）。
+patrol_start_rows() {
+	local kind=$1 rows=$2 runset=$3 allow_names=$4 name port auto cmd endcmd reason
+	# 两类行统一 5 段 name|port|auto|cmd|end_cmd，read 变量名列表一致
+	set -- name port auto cmd endcmd
+	while IFS='|' read -r "$@"; do
+		[ -n "$name" ] || continue
+		if [ -n "$allow_names" ]; then
+			name_in_set "$name" "$allow_names" || continue
+		elif [ "$auto" != start ]; then
+			sup_log_bare "$(ui_msg '    跳过 %s' "$name")"
+			continue
+		fi
+		if wifi_should_skip "$name"; then
+			if [ "$WIFI_POLICY" = "block" ]; then
+				sup_log_bare "$(ui_msg '    跳过 %s (WIFI 已断开，连接组不启动)' "$name")"
+			else
+				sup_log_bare "$(ui_msg '    跳过 %s (WIFI 已连接，断开组不启动)' "$name")"
+			fi
+			continue
+		fi
+		# 启动禁令单点判定：亮屏未解锁/熄屏非白名单（定时窗已在轮首整轮跳过）
+		if reason=$(starts_blocked_reason "$name"); then
+			sup_log_bare "$(ui_msg '    跳过 %s (%s)' "$name" "$reason")"
+			continue
+		fi
+		if name_in_set "$name" "$runset"; then
+			# 名单模式只输出启动动作，已运行静默
+			[ -z "$allow_names" ] && sup_log_bare "$(ui_msg '    已运行 %s' "$name")"
+			continue
+		fi
+		if launch_svc "$kind" "$name" "$cmd"; then
+			sleep 0.3
+			svc_running "$name" && sup_log_bare "$(ui_msg '    已启动 %s' "$name")" || sup_log_bare "$(ui_msg '    启动未生效 %s（请检查该服务日志/命令）' "$name")"
+		else
+			sup_log_bare "$(ui_msg '    启动失败 %s (服务目录不存在或命令错误)' "$name")"
+		fi
+	done <<EOF
+$rows
+EOF
+}
+
+# 单轮巡检主体：定时停止窗内只做 Wi-Fi 同步的停止分支（禁启由 lib.sh 守卫）；
+# 自动巡检禁用时静默跳过周期拉起（零输出）——开机首轮、出停止窗/亮屏解锁的边沿恢复仍放行一次，
+# Wi-Fi 条件启停在 slice_tick 分片里照常执行，不经此处；
+# "巡检开始/完成"头日志在此输出（禁用静默轮不出，避免刷屏）；
+# 窗外先算 Wi-Fi 策略并同步（在计算 runset 之前执行，确保新启动的服务能被正确识别为已运行），
+# 再按配置巡检启动 auto=start 且未运行的服务。
+# $1=manual 时手动触发（Action）：按当前时刻重新判定定时窗/屏幕门控，且不受自动巡检开关限制。
+patrol_run_once() {
+	local manual=$1 runset resume_kind="" resume_allow=""
+	if [ "$manual" = "manual" ]; then
+		# 手动巡检不继承常驻 supervisor 的一次性放行标记
+		PATROL_BOOT=""
+		PATROL_RESUME=""
+	fi
+	# 放行标记（一次性消费）：sched=出停止窗恢复(全量)；screen=亮屏解锁恢复(受亮屏白名单约束)；
+	# boot=开机首轮——不受自动巡检开关管辖
+	if [ -n "$PATROL_BOOT" ]; then
+		resume_kind=boot
+	fi
+	case "$PATROL_RESUME" in
+	sched) resume_kind=sched ;;
+	screen) resume_kind=screen ;;
+	esac
+	PATROL_RESUME=""
+	LOAD_CFG_DONE=""
+	load_cfg_sh
+	# 亮屏名单必须在 load_cfg_sh 之后读取，避免用到上一分片的旧值
+	if [ "$resume_kind" = "screen" ] && [ -n "$SCREEN_RESUME_NAMES" ]; then
+		resume_allow=$SCREEN_RESUME_NAMES
+	fi
+	# 手动触发：状态不沿用常驻 supervisor 视角，按当前时刻重新判定定时窗与屏幕门控
+	if [ "$manual" = "manual" ]; then
+		SCHED_IN_WINDOW="0"
+		if [ "$SCHEDULE_ENABLED" = "1" ] && [ -n "$SCHEDULE_STOP" ] && [ -n "$SCHEDULE_START" ]; then
+			sched_in_window "$SCHEDULE_STOP" "$SCHEDULE_START" "$(date '+%H:%M')" && SCHED_IN_WINDOW="1"
+		fi
+		SCHED_LOGGED=""
+		[ "$SCHED_IN_WINDOW" = "1" ] && SCHED_LOGGED=1
+		refresh_screen_gate
+	fi
+	if [ "$SCHED_IN_WINDOW" = "1" ]; then
+		# 窗内日志边沿化：进窗首轮说明一次，窗内期间静默
+		if [ -z "$SCHED_LOGGED" ]; then
+			SCHED_LOGGED=1
+			sup_log "$(ui_msg '巡检开始 启停功能策略（定时停止窗内 %s~%s），暂停拉起' "$SCHEDULE_STOP" "$SCHEDULE_START")"
+		fi
+		calc_wifi_policy
+		# 手动巡检进程无历史策略缓存：同步前对齐前值，避免每次点击都重复写 WiFi 状态日志
+		[ "$manual" = "manual" ] && WIFI_POLICY_PREV="$WIFI_POLICY"
+		sync_wifi_service_policy "$WIFI_POLICY" on
+		sync_wifi_service_policy "$WIFI_POLICY" off
+		return 0
+	fi
+	# 窗外即清窗内已说明标记（下次进窗再说明一次）
+	SCHED_LOGGED=""
+	# 自动巡检禁用且非放行轮：静默跳过零输出（httpd 保活/日志轮转/边沿检测照常）；手动触发不受此限
+	if [ "$manual" != "manual" ] && [ "$PATROL_ENABLED" != "1" ] && [ -z "$resume_kind" ]; then
+		return 0
+	fi
+	# 已实际执行到此处才消费开机标记：开机落在定时窗内时不消费，留给出窗后的 sched 边沿放行
+	PATROL_BOOT=""
+	# 边沿恢复轮头部标明"启停功能策略"，避免 interval 让用户误以为周期巡检仍在跑
+	if [ "$resume_kind" = boot ]; then
+		sup_log "$(ui_msg '巡检开始 开机启动')"
+	elif [ -n "$resume_kind" ]; then
+		sup_log "$(ui_msg '巡检开始 启停功能策略')"
+	elif [ "$manual" = "manual" ]; then
+		sup_log "$(ui_msg '巡检开始 手动触发')"
+	else
+		sup_log "$(ui_msg '巡检开始 interval=%ss' "$SLEEP_INTERVAL")"
+	fi
+	calc_wifi_policy
+	[ "$manual" = "manual" ] && WIFI_POLICY_PREV="$WIFI_POLICY"
+	sync_wifi_service_policy "$WIFI_POLICY" on
+	sync_wifi_service_policy "$WIFI_POLICY" off
+	runset=$(compute_runset)
+	# 亮屏白名单恢复轮：名单非空仅启动名单内服务；空名单=正常巡检恢复
+	if [ -n "$resume_allow" ]; then
+		sup_log_bare "$(ui_msg '    亮屏白名单恢复：仅启动名单内服务')"
+	fi
+	sup_log_bare "$(ui_msg ' ------- Termux 服务 ------- ')"
+	patrol_start_rows termux "$TERMUX_SERVICES" "$runset" "$resume_allow"
+	sup_log_bare "$(ui_msg ' ------- 二进制服务 ------- ')"
+	patrol_start_rows binary "$BINARY_SERVICES" "$runset" "$resume_allow"
+	sup_log "$(ui_msg '巡检完成')"
+}
+
+# 一轮巡检入口（带互斥锁）：supervisor 周期巡检与 Action 手动巡检共用，防止并发重复拉起服务。
+patrol_once() {
+	local manual=$1
+	if ! patrol_lock_acquire 5; then
+		sup_log "$(ui_msg '上一轮巡检尚未结束，跳过本轮')"
+		return 0
+	fi
+	patrol_run_once "$manual"
+	patrol_lock_release
+	return 0
+}

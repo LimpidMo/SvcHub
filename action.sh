@@ -110,71 +110,30 @@ EOF
 	printf ']}\n'
 }
 
-# 单服务运行时长：pid 文件活 → 读 /proc/<pid>/stat 的 starttime（rest 第 20 段，jiffies）换算秒。
-# 服务行展开时即时查询（status 是高频接口，不冗余携带全量时长）；进程读取瞬间死亡回 0。
-# 真机 /proc/uptime 与 starttime 同基准；MSYS 沙盒两者基准不一致恒算出负值钳 0，仅真机数值有意义。
+# 单服务运行时长：pid 文件活 → proc_uptime_secs（/proc/<pid>/stat starttime 换算秒；进程读取瞬间死亡回 0）。
+# 服务行展开时即时查询（status 是高频接口，不冗余携带全量时长）。
 api_get_uptime() {
-	local name=$1 pid now up
+	local name=$1 pid
 	valid_name "$name" || { printf '{"uptime":0}\n'; return 0; }
 	pid=$(pidfile_alive "$RUNDIR/$name.pid") || { printf '{"uptime":0}\n'; return 0; }
-	now=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
-	case "$now" in ''|*[!0-9.]*) printf '{"uptime":0}\n'; return 0 ;; esac
-	up=$(cat "/proc/$pid/stat" 2>/dev/null | UPNOW=$now awk '
-	BEGIN { now = ENVIRON["UPNOW"] + 0 }
-	{
-		pos = 0
-		for (i = length($0); i > 0; i--)
-			if (substr($0, i, 1) == ")") { pos = i; break }
-		if (pos == 0) next
-		nf = split(substr($0, pos + 2), f, " ")
-		if (nf < 22) next
-		up = now - f[20] / 100
-		if (up < 0) up = 0
-		printf "%d", up
-		exit
-	}
-	')
-	printf '{"uptime":%d}\n' "${up:-0}"
+	printf '{"uptime":%s}\n' "$(proc_uptime_secs "$pid")"
 }
 
-# 资源占用：按运行中服务的进程组（leader pid）聚合 CPU/内存。
-# CPU=两轮采样 ticks 差值占比（间隔约 1s，USER_HZ=100 下 tick 数即厘秒数）；内存=组内 RSS 求和（KB）。
+# 资源占用：按运行中服务的进程组（leader pid）聚合 CPU/内存（采样详见 pgroup_usage_lines）。
 api_get_usage() {
-	local pagesz pairs t1 t2 u1f u2f
+	local pairs
 	load_cfg_sh
-	pagesz=$(getconf PAGESIZE 2>/dev/null)
-	case "$pagesz" in ''|*[!0-9]*|0) pagesz=4096 ;; esac
 	# pid 文件活=在运行（与 compute_runset 同一判定原语），顺带取 leader pid，免二遍探测
-	pairs=$(
-		for kind in termux binary; do
-			if [ "$kind" = termux ]; then rows=$TERMUX_SERVICES; else rows=$BINARY_SERVICES; fi
-			printf '%s\n' "$rows" | while IFS='|' read -r name port auto cmd endcmd; do
-				[ -n "$name" ] || continue
-				pid=$(pidfile_alive "$RUNDIR/$name.pid") || continue
-				printf '%s %s %s\n' "$kind" "$name" "$pid"
-			done
-		done
-	)
+	pairs=$(collect_running_pairs)
 	[ -n "$pairs" ] || { printf '{"services":[]}\n'; return 0; }
-	t1=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
-	u1f="$RUNDIR/usage.$$.1" u2f="$RUNDIR/usage.$$.2"
-	pgroup_sample "$pagesz" "$pairs" > "$u1f"
-	sleep 1
-	t2=$(cut -d' ' -f1 /proc/uptime 2>/dev/null)
-	pgroup_sample "$pagesz" "$pairs" > "$u2f"
 	printf '{"services":['
-	paste "$u1f" "$u2f" | U1=$t1 U2=$t2 awk "$AWK_ESC"'
+	pgroup_usage_lines "$pairs" | awk "$AWK_ESC"'
 	{
-		if (NF < 10) next
-		cs = (ENVIRON["U2"] - ENVIRON["U1"]) * 100
-		if (cs < 1) cs = 1
-		c = ($9 - $4) / cs * 100
-		if (c < 0) c = 0
+		if (NF < 5) next
 		if (n++) printf ","
-		printf "{\"type\":\"%s\",\"name\":\"%s\",\"pid\":%s,\"cpu\":\"%.1f\",\"ram\":%d}", esc($1), esc($2), $3, c, $10
+		printf "{\"type\":\"%s\",\"name\":\"%s\",\"pid\":%s,\"cpu\":\"%s\",\"ram\":%s}", esc($1), esc($2), $3, esc($4), $5
 	}
 	'
-	rm -f "$u1f" "$u2f"
 	printf ']}\n'
 }
 
@@ -889,23 +848,32 @@ open)
 	json_ok
 	;;
 *)
-	# Manager Action 入口：输出简短状态摘要
-	load_cfg_sh
-	runset=$(compute_runset)
+	# Manager Action 入口：先立即巡检一轮（与周期巡检同一实现），再输出状态摘要
+	if [ ! -f "$DISABLE_FILE" ]; then
+		PATROL_BOOT=""
+		PATROL_RESUME=""
+		patrol_once manual
+	fi
+	[ -n "$LOAD_CFG_DONE" ] || load_cfg_sh
+	pairs=$(collect_running_pairs)
+	meta="$RUNDIR/.summary_meta.$$"
+	: > "$meta"
+	# 占用采样需约 1s 两轮 /proc 扫描，仅在有运行中服务时执行；同时换算各服务运行时长
+	if [ -n "$pairs" ]; then
+		pgroup_usage_lines "$pairs" | while IFS=' ' read -r ukind uname pid cpu ram; do
+			[ -n "$uname" ] || continue
+			uptime=$(proc_uptime_secs "$pid")
+			printf '%s %s %s %s %s %s\n' "$ukind" "$uname" "$pid" "$cpu" "$ram" "$uptime" >> "$meta"
+		done
+	fi
 	echo "$(ui_msg 'SvcHub 状态摘要')"
 	echo "$(ui_msg '保活间隔: %ss | Termux 服务: %s | 二进制服务: %s' "$SLEEP_INTERVAL" "$(count_rows "$TERMUX_SERVICES")" "$(count_rows "$BINARY_SERVICES")")"
+	echo "$(ui_msg '服务状态信息：PID | RAM | CPU | UPTIME')"
 	printf '%s\n' "$(ui_msg 'Termux 服务:')"
-	printf '%s\n' "$TERMUX_SERVICES" | while IFS='|' read -r name port auto cmd endcmd; do
-		[ -n "$name" ] || continue
-		name_in_set "$name" "$runset" && st=running || st=stopped
-		echo "  $name [$st] auto=$auto"
-	done
+	summary_print_services termux "$TERMUX_SERVICES" "$meta"
 	printf '%s\n' "$(ui_msg '二进制服务:')"
-	printf '%s\n' "$BINARY_SERVICES" | while IFS='|' read -r name port auto cmd endcmd; do
-		[ -n "$name" ] || continue
-		name_in_set "$name" "$runset" && st=running || st=stopped
-		echo "  $name [$st] auto=$auto"
-	done
+	summary_print_services binary "$BINARY_SERVICES" "$meta"
+	rm -f "$meta"
 	exit 0
 	;;
 esac

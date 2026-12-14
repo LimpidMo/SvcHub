@@ -30,6 +30,8 @@ ui_msg() {
 	'巡检开始 开机启动') printf 'Patrol start: boot' ;;
 	'巡检开始 启停功能策略') printf 'Patrol start: start/stop policy' ;;
 	'巡检开始 interval=%ss') printf 'Patrol start interval=%ss' "$1" ;;
+	'巡检开始 手动触发') printf 'Patrol start: manual trigger' ;;
+	'上一轮巡检尚未结束，跳过本轮') printf 'Previous patrol still running, skipping this round' ;;
 	'巡检开始 启停功能策略（定时停止窗内 %s~%s），暂停拉起') printf 'Patrol start: start/stop policy (in stop window %s~%s), starts paused' "$1" "$2" ;;
 	'    跳过 %s') printf '    Skipped %s' "$1" ;;
 	'    跳过 %s (%s)') printf '    Skipped %s (%s)' "$1" "$2" ;;
@@ -205,6 +207,7 @@ ui_msg() {
 	# ---- Manager Action 状态摘要（action.sh 默认分支） ----
 	'SvcHub 状态摘要') printf 'SvcHub status summary' ;;
 	'保活间隔: %ss | Termux 服务: %s | 二进制服务: %s') printf 'Keep-alive interval: %ss | Termux services: %s | Binary services: %s' "$1" "$2" "$3" ;;
+	'服务状态信息：PID | RAM | CPU | UPTIME') printf 'Service status: PID | RAM | CPU | UPTIME' ;;
 	'Termux 服务:') printf 'Termux services:' ;;
 	'二进制服务:') printf 'Binary services:' ;;
 	# ---- 二进制更新（updater.sh / action.sh / lib/config.sh） ----
