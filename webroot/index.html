@@ -87,16 +87,22 @@
         html[data-theme="light"] { color-scheme: light; }
         input, textarea, select { color: var(--text); }
         body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; line-height: 1.5; }
-        .nav { display: flex; border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 100; }
-        .nav-item { flex: 1; padding: 14px; text-align: center; cursor: pointer; border: none; background: none; font-size: 12px; color: var(--muted); letter-spacing: 1px; position: relative; }
-        .nav-item.active { color: var(--text); font-weight: 500; }
-        .nav-item.active::after { content: ''; position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%); width: 24px; height: 2px; background: var(--accent); }
-        .container { max-width: 640px; margin: 0 auto; padding: 20px 16px 80px; }
+        /* 底部悬浮 dock：贴底居中胶囊，图标+文字，滚动时始终可达 */
+        .nav { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 100; width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; transition: transform 0.25s ease, opacity 0.25s ease; will-change: transform; }
+        /* 下滑隐藏到屏幕外，上滑/回到顶部回显 */
+        .nav.nav-hidden { transform: translateX(-50%) translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { .nav { transition: none; } }
+        .nav-item { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: none; border-radius: 16px; background: none; color: var(--muted); font-size: 10px; white-space: nowrap; cursor: pointer; transition: color 0.15s; }
+        .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+        .nav-item.active { color: var(--accent); }
+        @media (max-width: 340px) { .nav-item span { display: none; } .nav-item { padding: 9px 12px; } }
+        .container { max-width: 640px; margin: 0 auto; padding: 20px 16px calc(96px + env(safe-area-inset-bottom, 0px)); }
         .page { display: none; }
         .page.active { display: block; }
         .section { margin-bottom: 24px; }
         .section-hd { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); margin-bottom: 1px; }
-        .section-title { font-size: 14px; color: var(--text); letter-spacing: 1px; font-weight: 600; }
+        .section-title { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--text); letter-spacing: 1px; font-weight: 600; }
+        .section-title svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--muted); }
         .section-body { background: var(--surface); border: 1px solid var(--line); }
         .item { display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); gap: 12px; cursor: pointer; }
         .item:last-child { border-bottom: none; }
@@ -118,6 +124,19 @@
         .btn-sm { padding: 4px 8px; font-size: 10px; }
         .btn-md { padding: 5px 10px; font-size: 12px; }
         .btn-lg { padding: 6px 12px; font-size: 13px; }
+        /* 服务行图标按钮：颜色语义复用 btn-* 修饰类，故须定义在其前 */
+        .icon-btn { position: relative; width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); cursor: pointer; flex-shrink: 0; text-decoration: none; }
+        .icon-btn svg { width: 16px; height: 16px; }
+        .icon-btn:hover { background: var(--bg); }
+        .icon-btn:active { transform: scale(0.92); }
+        .icon-btn:disabled { opacity: 0.4; cursor: default; }
+        /* 服务行操作按钮：宽度对齐原文字按钮，避免图标过窄难点 */
+        .icon-btn.btn-wide, .modal-ft .icon-btn { width: 44px; }
+        /* 纯文字按钮：去掉字距残留（末字后 0.5px）与全角右括号留白，高度与图标按钮齐平 */
+        .btn-plain { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 10px 0 12px; letter-spacing: 0; flex-shrink: 0; }
+        /* 图标+文字按钮：仅「以termux运行」使用，与纯图标按钮并排 */
+        .btn-icon-text { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; }
+        .btn-icon-text svg { width: 14px; height: 14px; flex-shrink: 0; }
         .btn-primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
         .btn-primary:hover { background: var(--accent-hover); }
         .btn-danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-bg); }
@@ -126,7 +145,14 @@
         .btn-open:hover { background: var(--info-hover); }
         .btn-restart { border-color: var(--warn-line); color: var(--warn-fg); background: var(--warn-bg); }
         .btn-restart:hover { background: var(--warn-hover); }
-        .actions { display: flex; gap: 6px; flex-shrink: 0; }
+        /* 启动按钮：沿用端口标签的灰色底与灰字 */
+        .btn-gray { background: var(--port-bg); color: var(--port-fg); border-color: var(--line); }
+        .btn-gray:hover { background: var(--port-bg); }
+        .actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
+        /* 一行多控件（输入框+下拉+图标按钮）：统一高度，标签与控件都对齐 */
+        .field-row { display: flex; gap: 8px; align-items: flex-end; }
+        .field-row .form-input, .field-row .btn-lg, .field-row .icon-btn { height: 34px; box-sizing: border-box; }
+        .field-row .icon-btn { width: 34px; }
         #status-filter option { background: var(--surface); color: var(--text); font-size: 12px; padding: 5px 10px; }
         #status-filter option:checked { background: var(--bg); font-weight: 600; }
         .empty { padding: 32px 16px; text-align: center; color: var(--muted); font-size: 12px; }
@@ -137,6 +163,9 @@
         .form:last-child { border-bottom: none; }
         .form-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: block; letter-spacing: 0.5px; }
         .form-label-strong { font-size: 12px; color: var(--text); font-weight: 600; margin-bottom: 6px; display: block; letter-spacing: 0.5px; }
+        /* 设置项标题：图标+文字一排，图标弱化为辅助色 */
+        .set-label { display: flex; align-items: center; gap: 6px; }
+        .set-label svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--muted); }
         .form-input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; font-size: 13px; background: var(--surface); }
         .form-input:focus { outline: none; border-color: var(--accent); }
         .form-input::placeholder { font-size: 11px; color: var(--placeholder); }
@@ -146,7 +175,7 @@
         .form-textarea { min-height: 100px; resize: vertical; font-family: monospace; font-size: 11px; line-height: 1.6; }
         .form-hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
         .form-error { font-size: 10px; color: var(--danger); margin-top: 4px; }
-        .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-fg); padding: 10px 20px; border-radius: 4px; font-size: 12px; z-index: 1000; opacity: 0; transition: opacity 0.2s; letter-spacing: 0.5px; }
+        .toast { position: fixed; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-fg); padding: 10px 20px; border-radius: 4px; font-size: 12px; z-index: 1000; opacity: 0; transition: opacity 0.2s; letter-spacing: 0.5px; }
         .run-bar { display: flex; gap: 8px; flex-shrink: 0; }
         .form-hint-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
         .form-hint-row .form-hint { margin-top: 0; flex: 1; }
@@ -158,7 +187,7 @@
         .modal-box { background: var(--surface); border-radius: 8px; width: 90%; max-width: 400px; max-height: 80vh; overflow: hidden; display: flex; flex-direction: column; }
         .modal-hd { padding: 16px; border-bottom: 1px solid var(--line); font-weight: 500; font-size: 14px; }
         .modal-bd { padding: 16px; overflow-y: auto; flex: 1; }
-        .modal-ft { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+        .modal-ft { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
         .log-modal { width: 90%; height: 80vh; max-width: none; }
         .log-modal .modal-bd { background: #1a1a1a; color: #d4d4d4; padding: 0; font-family: monospace; font-size: 11px; line-height: 1.6; }
         .log-content { white-space: pre-wrap; word-break: break-all; padding: 12px; height: 100%; overflow-y: auto; }
@@ -178,7 +207,7 @@
         /* 列表骨架：复用 .item 行布局，占位块渐隐示意（状态点/名称端口/按钮） */
         .skel-item { cursor: default; }
         .skel-item .dot { background: var(--line); animation: skel 1.2s ease-in-out infinite; }
-        .skel-btn { width: 46px; height: 28px; border-radius: 6px; background: var(--line); animation: skel 1.2s ease-in-out infinite; flex-shrink: 0; }
+        .skel-btn { width: 30px; height: 30px; border-radius: 7px; background: var(--line); animation: skel 1.2s ease-in-out infinite; flex-shrink: 0; }
         @keyframes skel { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
         .debug { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 4px; padding: 12px; margin: 16px; font-size: 11px; max-height: 50vh; box-sizing: border-box; overflow: hidden; }
         .debug pre { white-space: pre-wrap; word-break: break-all; margin-top: 8px; max-height: calc(50vh - 60px); overflow-y: auto; }
@@ -208,8 +237,9 @@
         .wifi-grid .port { margin-left: auto; }
         .confirm-msg { font-size: 13px; color: var(--text); line-height: 1.6; }
         .confirm-msg strong { color: var(--danger); }
-        #theme-select { appearance: none; -webkit-appearance: none; padding-right: 20px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 8px center, right 4px center; background-size: 4px 4px; background-repeat: no-repeat; }
-        #theme-select option { background: var(--surface); color: var(--text); }
+        /* 主题三选一：图标分段组，选中态用边框+主色，不抢眼 */
+        .theme-group { display: inline-flex; gap: 2px; }
+        .theme-group .icon-btn.active { color: var(--accent); border-color: var(--accent); }
     </style>
     <script>
         // 主题首屏前定参：与下方 applyTheme 同一 key，避免刷新瞬间闪白/闪黑
@@ -235,16 +265,28 @@
 </head>
 <body>
     <div class="debug" id="debug-info" style="display:none;">
-        <strong data-i18n="debug.title">调试信息</strong> <button class="btn btn-sm" style="float:right;" onclick="hideDebug()" data-i18n="debug.close">关闭</button><button class="btn btn-sm" style="float:right;margin-right:6px;" onclick="copyDebugLog()" data-i18n="debug.copy">复制</button>
+        <strong data-i18n="debug.title">调试信息</strong> <button class="icon-btn" style="float:right;" onclick="hideDebug()" data-icon="close" data-i18n-attr="title:debug.close,aria-label:debug.close"></button><button class="icon-btn" style="float:right;margin-right:6px;" onclick="copyDebugLog()" data-icon="copy" data-i18n-attr="title:debug.copy,aria-label:debug.copy"></button>
         <pre id="debug-text"></pre>
     </div>
 
-    <div class="nav">
-        <button class="nav-item active" data-page="status" data-i18n="nav.status">服务状态</button>
-        <button class="nav-item" data-page="config" data-i18n="nav.config">服务配置</button>
-        <button class="nav-item" data-page="func" data-i18n="nav.func">功能设置</button>
-        <button class="nav-item" id="nav-logout" data-page="__logout" style="display:none;flex:0 0 auto;padding:14px 18px;" data-i18n="nav.logout">退出</button>
-    </div>
+    <nav class="nav">
+        <button class="nav-item active" data-page="status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            <span data-i18n="nav.status">服务状态</span>
+        </button>
+        <button class="nav-item" data-page="config">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+            <span data-i18n="nav.config">服务配置</span>
+        </button>
+        <button class="nav-item" data-page="func">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+            <span data-i18n="nav.func">功能设置</span>
+        </button>
+        <button class="nav-item" id="nav-logout" data-page="__logout" style="display:none;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/></svg>
+            <span data-i18n="nav.logout">退出</span>
+        </button>
+    </nav>
 
     <div class="container">
         <div class="page active" id="page-status">
@@ -259,8 +301,8 @@
                             <option value="auto-start" data-i18n="filter.autoStart">自启动</option>
                             <option value="auto-stop" data-i18n="filter.autoStop">非自启动</option>
                         </select>
-                        <button class="btn btn-md" onclick="openUsageModal()" data-i18n="btn.usage">占用</button>
-                        <button class="btn btn-md" onclick="loadStatus(true)" data-i18n="btn.refresh">刷新</button>
+                        <button class="icon-btn" onclick="openUsageModal()" data-icon="usage" data-i18n-attr="title:btn.usage,aria-label:btn.usage"></button>
+                        <button class="icon-btn" onclick="loadStatus(true)" data-icon="refresh" data-i18n-attr="title:btn.refresh,aria-label:btn.refresh"></button>
                     </div>
                 </div>
                 <div class="section-body" id="termux-list"><div class="empty" data-i18n="empty.loading">加载中...</div></div>
@@ -276,9 +318,9 @@
                 <div class="section-hd">
                     <span class="section-title" data-i18n="sec.termux">Termux 服务</span>
                     <div class="actions">
-                        <button class="btn btn-lg" onclick="loadConfigSvcs(true)" data-i18n="btn.refresh">刷新</button>
-                        <button class="btn btn-lg" id="sort-termux-btn" onclick="toggleSort('termux')" data-i18n="btn.sort">排序</button>
-                        <button class="btn btn-lg" onclick="openModal('termux')" data-i18n="btn.add">添加</button>
+                        <button class="icon-btn" onclick="loadConfigSvcs(true)" data-icon="refresh" data-i18n-attr="title:btn.refresh,aria-label:btn.refresh"></button>
+                        <button class="icon-btn" id="sort-termux-btn" onclick="toggleSort('termux')" data-icon="sort" data-i18n-attr="title:btn.sort,aria-label:btn.sort"></button>
+                        <button class="icon-btn" onclick="openModal('termux')" data-icon="add" data-i18n-attr="title:btn.add,aria-label:btn.add"></button>
                     </div>
                 </div>
                 <div class="section-body" id="config-termux-list"><div class="empty" data-i18n="empty.loading">加载中...</div></div>
@@ -287,8 +329,8 @@
                 <div class="section-hd">
                     <span class="section-title" data-i18n="sec.binary">二进制服务</span>
                     <div class="actions">
-                        <button class="btn btn-lg" id="sort-binary-btn" onclick="toggleSort('binary')" data-i18n="btn.sort">排序</button>
-                        <button class="btn btn-lg" onclick="openModal('binary')" data-i18n="btn.add">添加</button>
+                        <button class="icon-btn" id="sort-binary-btn" onclick="toggleSort('binary')" data-icon="sort" data-i18n-attr="title:btn.sort,aria-label:btn.sort"></button>
+                        <button class="icon-btn" onclick="openModal('binary')" data-icon="add" data-i18n-attr="title:btn.add,aria-label:btn.add"></button>
                     </div>
                 </div>
                 <div class="section-body">
@@ -306,25 +348,25 @@
         <div class="page" id="page-func">
             <div class="section">
                 <div class="section-hd">
-                    <span class="section-title" data-i18n="sec.basic">基本设置</span>
+                    <span class="section-title" data-icon="sliders"><span data-i18n="sec.basic">基本设置</span></span>
                     <div class="actions">
                         <select class="btn btn-lg" id="lang-select" onchange="setLang(this.value)" title="界面语言" data-i18n-attr="title:title.langSelect">
                             <option value="zh">中文</option>
                             <option value="en">EN</option>
                         </select>
-                        <select class="btn btn-lg" id="theme-select" onchange="setTheme(this.value)" title="主题外观，默认跟随设备" data-i18n-attr="title:title.themeSelect">
-                            <option value="auto" data-i18n="theme.optAuto">跟随设备</option>
-                            <option value="dark" data-i18n="theme.optDark">深色主题</option>
-                            <option value="light" data-i18n="theme.optLight">浅色主题</option>
-                        </select>
-                        <button class="btn btn-lg" onclick="toggleDebugPanel()" data-i18n="btn.debug">调试</button>
-                        <button class="btn btn-lg" onclick="loadConfigSettings(true)" data-i18n="btn.refresh">刷新</button>
+                        <div class="theme-group" role="group" data-i18n-attr="aria-label:title.themeSelect">
+                            <button class="icon-btn theme-btn" data-theme="auto" onclick="setTheme('auto')" data-icon="auto" data-i18n-attr="title:theme.optAuto,aria-label:theme.optAuto"></button>
+                            <button class="icon-btn theme-btn" data-theme="dark" onclick="setTheme('dark')" data-icon="moon" data-i18n-attr="title:theme.optDark,aria-label:theme.optDark"></button>
+                            <button class="icon-btn theme-btn" data-theme="light" onclick="setTheme('light')" data-icon="sun" data-i18n-attr="title:theme.optLight,aria-label:theme.optLight"></button>
+                        </div>
+                        <button class="icon-btn" onclick="toggleDebugPanel()" data-icon="debug" data-i18n-attr="title:btn.debug,aria-label:btn.debug"></button>
+                        <button class="icon-btn" onclick="loadConfigSettings(true)" data-icon="refresh" data-i18n-attr="title:btn.refresh,aria-label:btn.refresh"></button>
                     </div>
                 </div>
                 <div class="section-body">
                     <div class="form">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <label class="form-label-strong" style="margin:0;" data-i18n="label.patrol">巡检保活</label>
+                            <label class="form-label-strong set-label" style="margin:0;" data-icon="pulse"><span data-i18n="label.patrol">巡检保活</span></label>
                             <label class="switch" data-i18n-attr="title:title.patrol" title="自动巡检：关闭后仅停周期拉起；出停止窗/亮屏解锁/Wi-Fi 条件满足的恢复照常">
                                 <input type="checkbox" id="patrol-switch" onclick="togglePatrol(this)">
                                 <span class="switch-slider"></span>
@@ -333,14 +375,14 @@
                         <div id="patrol-panel" style="display:none;">
                             <div class="form-row">
                                 <input type="number" class="form-input" id="input-sleep" value="60" min="10" onblur="autoSaveBasic()" placeholder="检查间隔 (秒)，最小10秒，建议60秒" data-i18n-attr="placeholder:label.sleep">
-                                <button class="btn btn-lg" onclick="showLog('supervisor')" data-i18n="btn.log">日志</button>
+                                <button class="icon-btn" onclick="showLog('supervisor')" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                             </div>
                             <div class="form-error" id="error-sleep"></div>
                         </div>
                     </div>
                     <div class="form">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <label class="form-label-strong" style="margin:0;" data-i18n="label.wakeLock">唤醒锁</label>
+                            <label class="form-label-strong set-label" style="margin:0;" data-icon="lock"><span data-i18n="label.wakeLock">唤醒锁</span></label>
                             <label class="switch" data-i18n-attr="title:title.wakeLock" title="保持 CPU 唤醒，减少锁屏休眠解决巡检/启停响应延后问题，耗电略增">
                                 <input type="checkbox" id="wakelock-switch" onclick="toggleWakeLock(this)">
                                 <span class="switch-slider"></span>
@@ -350,7 +392,7 @@
                     </div>
                 <div class="form">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                        <label class="form-label-strong" style="margin:0;" data-i18n="label.webui">外部访问</label>
+                        <label class="form-label-strong set-label" style="margin:0;" data-icon="globe"><span data-i18n="label.webui">外部访问</span></label>
                             <label class="switch">
                                 <input type="checkbox" id="webui-switch" onclick="toggleWebui(this)">
                                 <span class="switch-slider"></span>
@@ -361,9 +403,9 @@
                             <div class="form-hint" id="webui-default-warn" style="display:none;color:var(--warn-fg);margin-bottom:10px;" data-i18n="status.webuiDefaultPw">当前仍是默认密码，修改后才能开启外部访问</div>
                             <div id="webui-manage" style="display:none;">
                                 <div style="display:flex;gap:6px;margin-bottom:10px;">
-                                    <button class="btn btn-lg" style="flex:1;" onclick="showWebuiPasswd()" data-i18n="btn.passwd">修改密码</button>
-                                    <button class="btn btn-lg" style="flex:1;" id="btn-webui-token" onclick="showWebuiToken()" data-i18n="btn.token">Token</button>
-                                    <button class="btn btn-lg" onclick="showLog('webui')" data-i18n="btn.log">日志</button>
+                                    <button class="btn btn-lg btn-icon-text" onclick="showWebuiPasswd()" data-i18n-attr="title:btn.passwd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21M18 12v3M21 12v2"/></svg><span data-i18n="btn.passwd">修改密码</span></button>
+                                    <button class="btn btn-lg btn-icon-text" id="btn-webui-token" onclick="showWebuiToken()" data-i18n-attr="title:btn.token"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v3.5a2 2 0 0 0 0 3V17H4v-3.5a2 2 0 0 0 0-3z"/><path d="M13 7v10"/></svg><span data-i18n="btn.token">Token</span></button>
+                                    <button class="icon-btn" onclick="showLog('webui')" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                                 </div>
                                 <div id="webui-passwd-box" style="display:none;margin-bottom:10px;">
                                     <input type="password" class="form-input" id="input-webui-old" placeholder="旧密码" autocomplete="current-password" style="margin-bottom:8px;" data-i18n-attr="placeholder:ph.oldPw">
@@ -371,14 +413,14 @@
                                         <input type="password" class="form-input" id="input-webui-new1" placeholder="新密码" autocomplete="new-password" data-i18n-attr="placeholder:ph.newPw">
                                         <input type="password" class="form-input" id="input-webui-new2" placeholder="再次输入" autocomplete="new-password" data-i18n-attr="placeholder:ph.newPw2">
                                     </div>
-                                    <button class="btn btn-lg btn-primary" style="width:100%;margin-top:8px;" onclick="setWebuiPassword()" data-i18n="btn.confirmChange">确认修改</button>
+                                    <button class="btn btn-lg btn-primary btn-icon-text" style="width:100%;margin-top:8px;justify-content:center;height:auto;padding:6px 12px;" onclick="setWebuiPassword()" data-i18n-attr="title:btn.confirmChange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span data-i18n="btn.confirmChange">确认修改</span></button>
                                 </div>
                                 <div id="webui-token-box" style="display:none;margin-bottom:10px;">
                                     <div class="form-row">
                                         <input type="text" class="form-input" id="input-webui-token" readonly placeholder="若无token呈现，点击重新生成" data-i18n-attr="placeholder:ph.token">
-                                        <button class="btn btn-lg" onclick="copyWebuiToken()" data-i18n="btn.copy">复制</button>
+                                        <button class="icon-btn" onclick="copyWebuiToken()" data-icon="copy" data-i18n-attr="title:btn.copy,aria-label:btn.copy"></button>
                                     </div>
-                                    <button class="btn btn-lg" style="width:100%;margin-top:8px;" onclick="regenWebuiToken()" data-i18n="btn.regen">重新生成（旧值立即失效）</button>
+                                    <button class="btn btn-lg btn-icon-text" style="width:100%;margin-top:8px;justify-content:center;height:auto;padding:6px 12px;" onclick="regenWebuiToken()" data-i18n-attr="title:btn.regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v6h-6"/></svg><span data-i18n="btn.regen">重新生成（旧值立即失效）</span></button>
                                     <div class="form-hint" id="webui-token-hint" style="display:none;" data-i18n="hint.tokenDays">30 天内活跃有效</div>
                                 </div>
                                 <!-- <div class="form-hint">若监听地址为 0.0.0.0 局域网内可访问，请设强密码</div> -->
@@ -391,9 +433,9 @@
             </div>
             <div class="section">
                 <div class="section-hd">
-                    <span class="section-title" data-i18n="sec.bootcmd">开机命令 & 测试命令</span>
+                    <span class="section-title" data-icon="terminal"><span data-i18n="sec.bootcmd">开机命令 & 测试命令</span></span>
                     <div class="actions">
-                        <button class="btn btn-sm" id="btn-test-log" onclick="showTestLog()" data-i18n="btn.log">日志</button>
+                        <button class="icon-btn" id="btn-test-log" onclick="showTestLog()" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                         <span style="font-size:12px;color:var(--muted);display:flex;align-items:center;" data-i18n="label.test">测试</span>
                         <label class="switch" style="margin-right:8px;">
                             <input type="checkbox" id="test-cmd-switch" onchange="toggleTestCmd()">
@@ -407,8 +449,8 @@
                         <div class="form-hint-row">
                             <div class="form-hint" id="boot-cmds-hint" data-i18n="hint.bootcmds">模块启动时执行；编辑完成后点击框外自动保存</div>
                             <div class="actions run-bar" id="test-run-bar" style="display:none;">
-                                <button class="btn btn-lg" onclick="runTestCmds('termux')" data-i18n="btn.termuxRun">以termux运行</button>
-                                <button class="btn btn-lg btn-primary" onclick="runTestCmds('normal')" data-i18n="btn.run">运行</button>
+                                <button class="btn btn-lg btn-icon-text" onclick="runTestCmds('termux')" title="以termux运行" data-i18n-attr="title:btn.termuxRun"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg><span data-i18n="btn.termuxRun">以termux运行</span></button>
+                                <button class="icon-btn btn-primary" onclick="runTestCmds('normal')" data-icon="start" data-i18n-attr="title:btn.run,aria-label:btn.run"></button>
                             </div>
                         </div>
                     </div>
@@ -416,19 +458,19 @@
             </div>
             <div class="section">
                 <div class="section-hd">
-                    <span class="section-title" data-i18n="sec.startstop">启停功能</span>
+                    <span class="section-title" data-icon="power"><span data-i18n="sec.startstop">启停功能</span></span>
                 </div>
                 <div class="section-body">
                     <div class="form">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <label class="form-label-strong" style="margin:0;" data-i18n="label.schedule">定时启停服务</label>
+                            <label class="form-label-strong set-label" style="margin:0;" data-icon="clock"><span data-i18n="label.schedule">定时启停服务</span></label>
                             <label class="switch">
                                 <input type="checkbox" id="schedule-switch" onclick="toggleSchedule(this)">
                                 <span class="switch-slider"></span>
                             </label>
                         </div>
                         <div id="schedule-panel" style="display:none;">
-                            <div style="display:flex;gap:8px;margin-bottom:10px;align-items:flex-end;">
+                            <div class="field-row" style="margin-bottom:10px;">
                                 <div style="flex:1;min-width:0;">
                                     <label class="form-label" data-i18n="label.schedStop">停止时间</label>
                                     <input type="time" class="form-input" id="input-schedule-stop" value="" onchange="autoSaveSchedule()">
@@ -437,7 +479,7 @@
                                     <label class="form-label" data-i18n="label.schedStart">启动时间</label>
                                     <input type="time" class="form-input" id="input-schedule-start" value="" onchange="autoSaveSchedule()">
                                 </div>
-                                <button class="btn btn-lg" style="flex-shrink:0;" onclick="showLog('schedule')" data-i18n="btn.log">日志</button>
+                                <button class="icon-btn" onclick="showLog('schedule')" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                             </div>
                             <div class="form-hint" data-i18n="hint.schedule">每日生效；支持跨夜窗口（如22停到07起）；选好时间自动保存</div>
                             <div class="form-error" id="error-schedule"></div>
@@ -445,7 +487,7 @@
                     </div>
                     <div class="form">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <label class="form-label-strong" style="margin:0;" data-i18n="label.screen">亮屏启停服务</label>
+                            <label class="form-label-strong set-label" style="margin:0;" data-icon="sun"><span data-i18n="label.screen">亮屏启停服务</span></label>
                             <label class="switch">
                                 <input type="checkbox" id="screen-switch" onclick="toggleScreen(this)">
                                 <span class="switch-slider"></span>
@@ -455,7 +497,7 @@
                             <div style="display:flex;gap:6px;margin-bottom:10px;">
                                 <button class="btn btn-lg" id="screenon-pick-btn" style="flex:1;" onclick="openWifiModal('screenon')">亮屏白名单 (0)</button>
                                 <button class="btn btn-lg" id="screen-pick-btn" style="flex:1;" onclick="openWifiModal('screen')">锁屏白名单 (0)</button>
-                                <button class="btn btn-lg" onclick="showLog('screen')" data-i18n="btn.log">日志</button>
+                                <button class="icon-btn" onclick="showLog('screen')" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                             </div>
                             <div class="form-hint" data-i18n="hint.screen">亮屏解锁后启动（为空启动start项）；锁屏后全停（除白名单外）</div>
                             <div class="form-error" id="error-screen"></div>    
@@ -463,7 +505,7 @@
                     </div>
                     <div class="form">
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                            <label class="form-label-strong" style="margin:0;" data-i18n="label.wifi">Wi-Fi 启停服务</label>
+                            <label class="form-label-strong set-label" style="margin:0;" data-icon="wifi"><span data-i18n="label.wifi">Wi-Fi 启停服务</span></label>
                             <label class="switch">
                                 <input type="checkbox" id="wifi-service-switch" onclick="toggleWifiService(this)">
                                 <span class="switch-slider"></span>
@@ -473,7 +515,7 @@
                             <div style="display:flex;gap:6px;margin-bottom:10px;">
                                 <button class="btn btn-lg" id="wifi-pick-btn" style="flex:1;" onclick="openWifiModal('on')">连接启停组 (0)</button>
                                 <button class="btn btn-lg" id="wifi-pick-off-btn" style="flex:1;" onclick="openWifiModal('off')">断开启停组 (0)</button>
-                                <button class="btn btn-lg" onclick="showLog('wifi')" data-i18n="btn.log">日志</button>
+                                <button class="icon-btn" onclick="showLog('wifi')" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                             </div>
                             <!-- <div class="form-hint">若监听地址为 0.0.0.0 局域网内可访问，请设强密码</div> -->
                             <label class="form-label" data-i18n="label.ssid">Wi-Fi SSID / 名称</label>
@@ -485,17 +527,17 @@
 
             <div class="section">
                 <div class="section-hd">
-                    <span class="section-title" data-i18n="sec.update">二进制更新</span>
+                    <span class="section-title" data-icon="download"><span data-i18n="sec.update">二进制更新</span></span>
                     <div class="actions">
-                        <button class="btn btn-lg btn-primary" id="btn-update-all" style="display:none;" onclick="updateAllEntries()" data-i18n="btn.updateAll">更新全部</button>
-                        <button class="btn btn-lg" id="btn-check-updates" onclick="checkAllUpdates()" data-i18n="btn.checkUpdate">检查更新</button>
-                        <button class="btn btn-lg" onclick="openUpdateModal()" data-i18n="btn.addUpdate">添加</button>
-                        <button class="btn btn-lg" onclick="loadUpdateEntries(true, true)" data-i18n="btn.refresh">刷新</button>
+                        <button class="icon-btn btn-primary" id="btn-update-all" style="display:none;" onclick="updateAllEntries()" data-icon="download" data-i18n-attr="title:btn.updateAll,aria-label:btn.updateAll"></button>
+                        <button class="icon-btn" id="btn-check-updates" onclick="checkAllUpdates()" data-icon="search" data-i18n-attr="title:btn.checkUpdate,aria-label:btn.checkUpdate"></button>
+                        <button class="icon-btn" onclick="openUpdateModal()" data-icon="add" data-i18n-attr="title:btn.addUpdate,aria-label:btn.addUpdate"></button>
+                        <button class="icon-btn" onclick="loadUpdateEntries(true, true)" data-icon="refresh" data-i18n-attr="title:btn.refresh,aria-label:btn.refresh"></button>
                     </div>
                 </div>
                 <div class="section-body">
                     <div class="form">
-                        <div style="display:flex;gap:8px;align-items:flex-end;">
+                        <div class="field-row">
                             <div style="flex:1;min-width:0;">
                                 <label class="form-label" data-i18n="label.proxyPrefix">GitHub 代理加速前缀</label>
                                 <input type="text" class="form-input" id="input-update-proxy" placeholder="留空直连" onblur="saveUpdateProxy()" data-i18n-attr="placeholder:ph.proxyPrefix">
@@ -509,7 +551,7 @@
                                     <option value="604800" data-i18n="label.ivWeek">一周</option>
                                 </select>
                             </div>
-                            <button class="btn btn-lg" style="flex-shrink:0;" onclick="showLog('update')" data-i18n="btn.log">日志</button>
+                            <button class="icon-btn" onclick="showLog('update')" data-icon="log" data-i18n-attr="title:btn.log,aria-label:btn.log"></button>
                         </div>
                         <div class="form-hint" data-i18n="hint.updateProxy">检查只标记新版本；开「自动更新」的条目才自动替换</div>
                         <div class="form-error" id="error-update"></div>
@@ -570,12 +612,12 @@
             </div>
             <div class="modal-ft">
                 <div style="margin-right:auto;display:flex;gap:6px;">
-                    <button class="btn" onclick="toggleStopCmdBox()" data-i18n="btn.stopcmd">收尾命令</button>
-                    <button class="btn" onclick="copyServiceJson()" data-i18n="btn.copyJson">复制</button>
-                    <button class="btn" onclick="openSvcImportModal()" data-i18n="btn.importJson">导入</button>
+                    <button class="icon-btn" onclick="toggleStopCmdBox()" data-icon="code" data-i18n-attr="title:btn.stopcmd,aria-label:btn.stopcmd"></button>
+                    <button class="icon-btn" onclick="copyServiceJson()" data-icon="copy" data-i18n-attr="title:btn.copyJson,aria-label:btn.copyJson"></button>
+                    <button class="icon-btn" onclick="openSvcImportModal()" data-icon="upload" data-i18n-attr="title:btn.importJson,aria-label:btn.importJson"></button>
                 </div>
-                <button class="btn" onclick="closeModal()" data-i18n="btn.cancel">取消</button>
-                <button class="btn btn-primary" onclick="saveService()" data-i18n="btn.save">保存</button>
+                <button class="icon-btn" onclick="closeModal()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="icon-btn btn-primary" onclick="saveService()" data-icon="check" data-i18n-attr="title:btn.save,aria-label:btn.save"></button>
             </div>
         </div>
     </div>
@@ -589,8 +631,8 @@
                 <div class="form-error" id="error-import-svc-json"></div>
             </div>
             <div class="modal-ft">
-                <button class="btn" style="margin-right:auto;" onclick="closeSvcImportModal()" data-i18n="btn.cancel">取消</button>
-                <button class="btn btn-primary" onclick="applySvcImport()" data-i18n="btn.importFill">填入表单</button>
+                <button class="icon-btn" style="margin-right:auto;" onclick="closeSvcImportModal()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="icon-btn btn-primary" onclick="applySvcImport()" data-icon="edit" data-i18n-attr="title:btn.importFill,aria-label:btn.importFill"></button>
             </div>
         </div>
     </div>
@@ -600,12 +642,12 @@
             <div class="log-toolbar">
                 <span class="log-title" id="log-title">日志</span>
                 <div class="actions">
-                    <button class="btn btn-sm" id="log-top-btn" onclick="logToTop()">↑</button>
-                    <button class="btn btn-sm" id="log-bottom-btn" onclick="logToBottom()">↓</button>
-                    <button class="btn btn-sm" id="log-clear-btn" onclick="confirmClearLog()" data-i18n="log.clear">清空</button>
-                    <button class="btn btn-sm" id="log-refresh-btn" onclick="toggleLogRefresh()" data-i18n="log.pause">暂停</button>
-                    <button class="btn btn-sm" onclick="copyLog()" data-i18n="btn.copy">复制</button>
-                    <button class="btn btn-sm" onclick="closeLogModal()" data-i18n="debug.close">关闭</button>
+                    <button class="icon-btn" id="log-top-btn" onclick="logToTop()" data-icon="up" data-i18n-attr="title:log.top,aria-label:log.top"></button>
+                    <button class="icon-btn" id="log-bottom-btn" onclick="logToBottom()" data-icon="down" data-i18n-attr="title:log.bottom,aria-label:log.bottom"></button>
+                    <button class="icon-btn" id="log-clear-btn" onclick="confirmClearLog()" data-icon="delete" data-i18n-attr="title:log.clear,aria-label:log.clear"></button>
+                    <button class="icon-btn" id="log-refresh-btn" onclick="toggleLogRefresh()" data-icon="pause" data-i18n-attr="title:log.pause,aria-label:log.pause"></button>
+                    <button class="icon-btn" onclick="copyLog()" data-icon="copy" data-i18n-attr="title:btn.copy,aria-label:btn.copy"></button>
+                    <button class="icon-btn" onclick="closeLogModal()" data-icon="close" data-i18n-attr="title:debug.close,aria-label:debug.close"></button>
                 </div>
             </div>
             <div class="modal-bd"><div class="log-content" id="log-content" data-i18n="empty.loading">加载中...</div></div>
@@ -617,8 +659,8 @@
             <div class="modal-hd usage-hd"><span data-i18n="usage.title">资源占用</span><span class="usage-stat" id="usage-stat"></span></div>
             <div class="modal-bd" id="usage-body"><div class="empty" data-i18n="empty.loading">加载中...</div></div>
             <div class="modal-ft">
-                <button class="btn" id="usage-refresh-btn" onclick="toggleUsageRefresh()" data-i18n="log.pause">暂停</button>
-                <button class="btn" onclick="closeUsageModal()" data-i18n="debug.close">关闭</button>
+                <button class="icon-btn" id="usage-refresh-btn" onclick="toggleUsageRefresh()" data-icon="pause" data-i18n-attr="title:log.pause,aria-label:log.pause"></button>
+                <button class="icon-btn" onclick="closeUsageModal()" data-icon="close" data-i18n-attr="title:debug.close,aria-label:debug.close"></button>
             </div>
         </div>
     </div>
@@ -628,9 +670,9 @@
             <div class="modal-hd" id="wifi-pick-title">选择参与 Wi-Fi 启停的服务</div>
             <div class="modal-bd" id="wifi-pick-body"></div>
             <div class="modal-ft">
-                <button class="btn" style="margin-right:auto;" onclick="clearWifiPick()" data-i18n="btn.clearPick">清空选择</button>
-                <button class="btn" onclick="closeWifiModal()" data-i18n="btn.cancel">取消</button>
-                <button class="btn btn-primary" id="wifi-pick-ok" onclick="confirmWifiPick()" data-i18n="btn.ok">确定</button>
+                <button class="icon-btn" style="margin-right:auto;" onclick="clearWifiPick()" data-icon="delete" data-i18n-attr="title:btn.clearPick,aria-label:btn.clearPick"></button>
+                <button class="icon-btn" onclick="closeWifiModal()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="icon-btn btn-primary" id="wifi-pick-ok" onclick="confirmWifiPick()" data-icon="check" data-i18n-attr="title:btn.ok,aria-label:btn.ok"></button>
             </div>
         </div>
     </div>
@@ -688,11 +730,11 @@
             </div>
             <div class="modal-ft">
                 <div style="margin-right:auto;display:flex;gap:6px;">
-                    <button class="btn" onclick="copyUpdateJson()" data-i18n="btn.copyJson">复制</button>
-                    <button class="btn" onclick="openImportModal()" data-i18n="btn.importJson">导入</button>
+                    <button class="icon-btn" onclick="copyUpdateJson()" data-icon="copy" data-i18n-attr="title:btn.copyJson,aria-label:btn.copyJson"></button>
+                    <button class="icon-btn" onclick="openImportModal()" data-icon="upload" data-i18n-attr="title:btn.importJson,aria-label:btn.importJson"></button>
                 </div>
-                <button class="btn" onclick="closeUpdateModal()" data-i18n="btn.cancel">取消</button>
-                <button class="btn btn-primary" onclick="saveUpdateEntry()" data-i18n="btn.save">保存</button>
+                <button class="icon-btn" onclick="closeUpdateModal()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="icon-btn btn-primary" onclick="saveUpdateEntry()" data-icon="check" data-i18n-attr="title:btn.save,aria-label:btn.save"></button>
             </div>
         </div>
     </div>
@@ -706,9 +748,9 @@
                 <div class="form-error" id="error-import-json"></div>
             </div>
             <div class="modal-ft">
-                <button class="btn" style="margin-right:auto;" onclick="closeImportModal()" data-i18n="btn.cancel">取消</button>
-                <button class="btn" onclick="applyImport('merge')" data-i18n="upd.importMerge">替换（已有不动）</button>
-                <button class="btn btn-primary" onclick="applyImport('cover')" data-i18n="upd.importCover">覆盖（全换）</button>
+                <button class="icon-btn" style="margin-right:auto;" onclick="closeImportModal()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="btn btn-plain" onclick="applyImport('merge')" data-i18n="upd.importMerge">替换（已有不动）</button>
+                <button class="btn btn-plain btn-primary" onclick="applyImport('cover')" data-i18n="upd.importCover">覆盖（全换）</button>
             </div>
         </div>
     </div>
@@ -720,8 +762,8 @@
                 <div class="confirm-msg" id="confirm-message">确定要删除该服务吗？</div>
             </div>
             <div class="modal-ft">
-                <button class="btn" onclick="closeConfirm()" data-i18n="btn.cancel">取消</button>
-                <button class="btn btn-danger" id="confirm-btn" onclick="">删除</button>
+                <button class="icon-btn" onclick="closeConfirm()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="icon-btn btn-danger" id="confirm-btn" data-icon="delete" onclick=""></button>
             </div>
         </div>
     </div>
@@ -742,7 +784,7 @@
                 <div class="form-error" id="error-force-pw"></div>
             </div>
             <div class="modal-ft">
-                <button class="btn btn-primary" style="width:100%;" onclick="submitForcePasswd()" data-i18n="forcePw.btn">确认修改</button>
+                <button class="icon-btn btn-primary" onclick="submitForcePasswd()" data-icon="check" data-i18n-attr="title:forcePw.btn,aria-label:forcePw.btn"></button>
             </div>
         </div>
     </div>
@@ -761,20 +803,20 @@
                     <label class="form-label" data-i18n="login.pw">密码</label>
                     <div class="form-row">
                         <input type="password" class="form-input" id="input-login-pw" placeholder="外部访问密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')httpLogin()" data-i18n-attr="placeholder:ph.loginPw">
-                        <button class="btn btn-lg" id="login-pw-eye" onclick="togglePwEye('input-login-pw','login-pw-eye')" data-i18n="btn.show">显示</button>
+                        <button class="icon-btn" id="login-pw-eye" onclick="togglePwEye('input-login-pw','login-pw-eye')" data-icon="eye" data-i18n-attr="title:btn.show,aria-label:btn.show"></button>
                     </div>
                 </div>
                 <div class="form" id="login-token-box" style="padding:0;border:none;display:none;">
                     <label class="form-label" data-i18n="login.token">Token</label>
                     <div class="form-row">
                         <input type="password" class="form-input" id="input-login-token" placeholder="Token" autocomplete="off" onkeydown="if(event.key==='Enter')httpLogin()" data-i18n-attr="placeholder:ph.loginToken">
-                        <button class="btn btn-lg" id="login-token-eye" onclick="togglePwEye('input-login-token','login-token-eye')" data-i18n="btn.show">显示</button>
+                        <button class="icon-btn" id="login-token-eye" onclick="togglePwEye('input-login-token','login-token-eye')" data-icon="eye" data-i18n-attr="title:btn.show,aria-label:btn.show"></button>
                     </div>
                 </div>
                 <div class="form-error" id="error-login"></div>
             </div>
             <div class="modal-ft">
-                <button class="btn btn-primary" style="width:100%;" onclick="httpLogin()" data-i18n="login.btn">登录</button>
+                <button class="icon-btn btn-primary" onclick="httpLogin()" data-icon="login" data-i18n-attr="title:login.btn,aria-label:login.btn"></button>
             </div>
         </div>
     </div>
@@ -907,7 +949,7 @@
         const THEME_KEY = 'svcbox_theme_v1';
         let themeMedia = null;
 
-        // 落地主题到 DOM：auto 按系统偏好，深色浅色按用户选择；顺带刷新下拉选中态
+        // 落地主题到 DOM：auto 按系统偏好，深色浅色按用户选择；顺带刷新图标组选中态
         function applyTheme(mode) {
             const html = document.documentElement;
             if (mode === 'dark' || mode === 'light') {
@@ -917,8 +959,11 @@
                 // auto 且系统为深色：head 内联脚本已定过参，这里兜底补一次
                 if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) html.setAttribute('data-theme', 'dark');
             }
-            const sel = document.getElementById('theme-select');
-            if (sel) sel.value = mode;
+            document.querySelectorAll('.theme-btn').forEach(b => {
+                const on = b.dataset.theme === mode;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
         }
 
         function setTheme(mode) {
@@ -1017,7 +1062,7 @@
                 'label.wifi': 'Wi-Fi 启停服务',
                 'btn.wifiOn': '连接启停组 ({n})', 'btn.wifiOff': '断开启停组 ({n})',
                 'label.ssid': 'Wi-Fi SSID / 名称', 'ph.ssid': '两组共用，每行一个，留空 = 任意 Wi-Fi',
-                'modal.svcAdd': '添加服务', 'modal.svcEdit': '编辑 {type} 服务', 'modal.svcAddType': '添加 {type} 服务', 'modal.svcTypeBinary': '二进制',
+                'modal.svcEdit': '编辑 {type} 服务', 'modal.svcAddType': '添加 {type} 服务', 'modal.svcTypeBinary': '二进制',
                 'label.autoKeep': '自动启动 & 保活', 'label.svcName': '服务名称 *（必须）',
                 'label.svcPort': '端口（仅标识，非执行参数）', 'ph.svcPort': '用于打开 Web 页',
                 'label.svcCmd': '启动命令 *（必须）', 'label.rootRun': 'root 运行',
@@ -1046,7 +1091,7 @@
                 'modal.updAdd': '添加更新配置', 'modal.updEdit': '编辑更新配置',
                 'btn.pause': '暂停', 'btn.updating': '更新中...',
                 'confirm.updDelTitle': '确认删除', 'confirm.updDelMsg': '确定要删除更新配置 <strong>{name}</strong> 吗？',
-                'log.title': '{name} 日志', 'log.pause': '暂停', 'log.resume': '刷新', 'log.clear': '清空',
+                'log.title': '{name} 日志', 'log.pause': '暂停', 'log.resume': '刷新', 'log.clear': '清空', 'log.top': '顶部', 'log.bottom': '底部',
                 'usage.title': '资源占用', 'usage.refresh': '刷新', 'usage.empty': '暂无运行中的服务', 'usage.total': '合计', 'usage.stat': '服务总数 {total} ({termux}+{binary}) · 运行中 {run} · 停止 {stop}',
                 'expand.uptime': '已运行：{t}', 'uptime.under': '小于1分钟', 'uptime.day': '天', 'uptime.hour': '小时', 'uptime.min': '分',
                 'usage.col.type': '类型', 'usage.col.name': '服务', 'usage.col.cpu': 'CPU', 'usage.col.ram': '内存',
@@ -1055,13 +1100,12 @@
                 'pick.titleOff': '选择断开组服务（断开则运行，连上则停止）',
                 'pick.titleScreen': '选择锁屏白名单服务（若已运行，锁屏时不停止）',
                 'pick.titleScreenOn': '选择亮屏白名单服务（亮屏解锁后需启动的服务）',
-                'pick.all': '选择参与 Wi-Fi 启停的服务',
                 'confirm.delTitle': '确认删除', 'confirm.delMsg': '确定要删除服务 <strong>{name}</strong> 吗？',
-                'confirm.delBtn': '删除', 'confirm.dfltMsg': '确定要删除该服务吗？',
+                'confirm.delBtn': '删除',
                 'confirm.clearTitle': '确认清空', 'confirm.clearMsg': '确定要清空 <strong>{name}</strong> 的日志吗？',
                 'confirm.clearBtn': '清空',
                 'login.title': '外部访问登录', 'login.tokenMode': 'Token 登录',
-                'login.pw': '密码', 'login.token': 'Token', 'login.btn': '登录', 'login.submit': '登录',
+                'login.pw': '密码', 'login.token': 'Token', 'login.btn': '登录',
                 'forcePw.title': '首次登录请修改默认密码', 'forcePw.desc': '默认密码只用于首次登录，请设置新密码后继续。',
                 'forcePw.old': '当前密码', 'forcePw.btn': '确认修改', 'forcePw.success': '密码已修改，请重新登录',
                 'err.pwDefault': '不能使用默认密码 admin',
@@ -1177,7 +1221,7 @@
                 'label.wifi': 'Wi-Fi Rules',
                 'btn.wifiOn': 'On Connect ({n})', 'btn.wifiOff': 'On Disconnect ({n})',
                 'label.ssid': 'Wi-Fi SSID / Name', 'ph.ssid': 'Shared by both groups, one per line, empty = any Wi-Fi',
-                'modal.svcAdd': 'Add Service', 'modal.svcEdit': 'Edit {type} Service',
+                'modal.svcEdit': 'Edit {type} Service',
                 'modal.svcAddType': 'Add {type} Service', 'modal.svcTypeBinary': 'Binary',
                 'label.autoKeep': 'Auto-start & keep-alive',
                 'label.svcName': 'Service Name * (required)',
@@ -1209,7 +1253,7 @@
                 'label.verPair': '{a} → {b}', 'label.upToDate': 'Up to date',
                 'modal.updAdd': 'Add Update Entry', 'modal.updEdit': 'Edit Update Entry',
                 'btn.pause': 'Pause', 'btn.updating': 'Updating...',
-                'log.title': '{name} Log', 'log.pause': 'Pause', 'log.resume': 'Resume', 'log.clear': 'Clear',
+                'log.title': '{name} Log', 'log.pause': 'Pause', 'log.resume': 'Resume', 'log.clear': 'Clear', 'log.top': 'Top', 'log.bottom': 'Bottom',
                 'usage.title': 'Resource Usage', 'usage.refresh': 'Refresh', 'usage.empty': 'No running services', 'usage.total': 'Total', 'usage.stat': 'Total {total} ({termux}+{binary}) · Running {run} · Stopped {stop}',
                 'expand.uptime': 'Uptime: {t}', 'uptime.under': 'Under 1 min', 'uptime.day': 'd', 'uptime.hour': 'h', 'uptime.min': 'm',
                 'usage.col.type': 'Type', 'usage.col.name': 'Service', 'usage.col.cpu': 'CPU', 'usage.col.ram': 'Memory',
@@ -1218,17 +1262,15 @@
                 'pick.titleOff': 'Pick On-Disconnect services (run when disconnected, stop when connected)',
                 'pick.titleScreen': 'Pick Lock Whitelist services (kept running when the screen locks)',
                 'pick.titleScreenOn': 'Pick Unlock Whitelist services (started after unlock)',
-                'pick.all': 'Pick services for Wi-Fi rules',
                 'confirm.delTitle': 'Confirm Delete',
                 'confirm.delMsg': 'Delete service <strong>{name}</strong>?',
-                'confirm.delBtn': 'Delete', 'confirm.dfltMsg': 'Delete this service?',
+                'confirm.delBtn': 'Delete',
                 'confirm.clearTitle': 'Confirm Clear',
                 'confirm.clearMsg': 'Clear the <strong>{name}</strong> log?', 'confirm.clearBtn': 'Clear',
                 'confirm.updDelTitle': 'Confirm Delete',
                 'confirm.updDelMsg': 'Delete update entry <strong>{name}</strong>?',
                 'login.title': 'Web Access Login', 'login.tokenMode': 'Log in with Token',
                 'login.pw': 'Password', 'login.token': 'Token', 'login.btn': 'Log In',
-                'login.submit': 'Log In',
                 'forcePw.title': 'Change the default password', 'forcePw.desc': 'The default password is only for the first login. Set a new password to continue.',
                 'forcePw.old': 'Current password', 'forcePw.btn': 'Change password', 'forcePw.success': 'Password changed, please log in again',
                 'err.pwDefault': 'The default password "admin" is not allowed',
@@ -1307,10 +1349,12 @@
                 if (el.firstChild && el.childNodes.length === 1 && el.firstChild.nodeType === 3) el.textContent = v;
                 else if (!el.firstChild) el.textContent = v;
             });
+            // 一个元素可声明多组「属性:键」，逗号分隔（图标按钮需同时译 title 与 aria-label）
             document.querySelectorAll('[data-i18n-attr]').forEach(el => {
-                const pair = el.getAttribute('data-i18n-attr').split(':');
-                const key = pair[0], i18nKey = pair[1];
-                el.setAttribute(key, t(i18nKey));
+                el.getAttribute('data-i18n-attr').split(',').forEach(pair => {
+                    const kv = pair.trim().split(':');
+                    if (kv[0] && kv[1]) el.setAttribute(kv[0], t(kv[1]));
+                });
             });
             const sel = document.getElementById('lang-select');
             if (sel) sel.value = curLang;
@@ -1524,7 +1568,7 @@
             const btn = document.getElementById(btnId);
             const show = input.type === 'password';
             input.type = show ? 'text' : 'password';
-            btn.textContent = show ? t('btn.hide') : t('btn.show');
+            setIconBtn(btn, show ? 'eyeOff' : 'eye', show ? t('btn.hide') : t('btn.show'));
         }
 
         // 密码/Token 登录框切换。
@@ -1694,6 +1738,7 @@
         function switchPage(name) {
             if (name === '__logout') { httpLogout(); return; }
             if (anyModalOpen()) return; // 弹窗打开时不允许切页
+            document.querySelector('.nav').classList.remove('nav-hidden'); // 切页必回显
             document.querySelectorAll('.nav-item').forEach(e => e.classList.toggle('active', e.dataset.page === name));
             document.querySelectorAll('.page').forEach(e => e.classList.remove('active'));
             document.getElementById('page-' + name).classList.add('active');
@@ -1757,11 +1802,11 @@
                     ? ''
                     : (updateRunning
                         ? (updateRunningName === u.name || updateRunningName === '__all__'
-                            // 运行中：本条目的按钮变「暂停」（黑底），点击停止更新
-                            ? `<button class="btn btn-md" onclick="stopUpdate()">${t('btn.pause')}</button>`
+                            // 运行中：本条目的按钮变「暂停」，点击停止更新
+                            ? iconBtn('pause', '', 'stopUpdate()', 'btn.pause')
                             // 其他条目：更新任务单实例，禁用避免并发
-                            : `<button class="btn btn-md" disabled>${t('btn.update')}</button>`)
-                        : `<button class="btn btn-md btn-primary" onclick="updateOneEntry('${escapeHtml(u.name)}')">${t('btn.update')}</button>`);
+                            : iconBtn('download', '', '', 'btn.update', true))
+                        : iconBtn('download', 'btn-primary', `updateOneEntry('${escapeHtml(u.name)}')`, 'btn.update'));
                 return `
                 <div class="item" onclick="openUpdateModal(${i})">
                     <div class="item-info">
@@ -1770,8 +1815,8 @@
                     </div>
                     <div class="actions" onclick="event.stopPropagation()">
                         ${updateBtn}
-                        <button class="btn btn-md" onclick="openUpdateModal(${i})">${t('btn.edit')}</button>
-                        <button class="btn btn-md btn-danger" onclick="confirmDeleteUpdate(${i})">${t('btn.delete')}</button>
+                        ${iconBtn('edit', '', `openUpdateModal(${i})`, 'btn.edit')}
+                        ${iconBtn('delete', 'btn-danger', `confirmDeleteUpdate(${i})`, 'btn.delete')}
                     </div>
                 </div>`;
             }).join('');
@@ -1792,19 +1837,19 @@
             }
             if (updateRunning && updateRunningName === '__all__') {
                 b.style.display = '';
-                b.textContent = t('btn.pause');
-                b.className = 'btn btn-lg';
+                b.className = 'icon-btn';
+                setIconBtn(b, 'pause', t('btn.pause'));
                 b.disabled = false;
                 b.setAttribute('onclick', 'stopUpdate()');
             } else if (updateRunning) {
                 b.style.display = anyPending ? '' : 'none';
-                b.textContent = t('btn.updating');
-                b.className = 'btn btn-lg btn-primary';
+                b.className = 'icon-btn btn-primary';
+                setIconBtn(b, 'download', t('btn.updating'));
                 b.disabled = true;
             } else if (anyPending) {
                 b.style.display = '';
-                b.textContent = t('btn.updateAll');
-                b.className = 'btn btn-lg btn-primary';
+                b.className = 'icon-btn btn-primary';
+                setIconBtn(b, 'download', t('btn.updateAll'));
                 b.disabled = false;
                 b.setAttribute('onclick', 'updateAllEntries()');
             } else {
@@ -1837,7 +1882,7 @@
             const btn = document.getElementById('btn-check-updates');
             if (btn) {
                 // 检查中按钮变「暂停检查」（黑底、可点击停止），结束后还原
-                btn.textContent = b ? t('btn.pauseCheck') : t('btn.checkUpdate');
+                setIconBtn(btn, b ? 'pause' : 'search', b ? t('btn.pauseCheck') : t('btn.checkUpdate'));
                 btn.setAttribute('onclick', b ? 'stopUpdate()' : 'checkAllUpdates()');
             }
             // 检查与更新共用单实例锁：检查期间「更新全部」同样不可发起新任务
@@ -2107,7 +2152,7 @@
             if (!u) return;
             document.getElementById('confirm-title').textContent = t('confirm.updDelTitle');
             document.getElementById('confirm-message').innerHTML = t('confirm.updDelMsg', { name: escapeHtml(u.name) });
-            document.getElementById('confirm-btn').textContent = t('confirm.delBtn');
+            setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
             confirmKind = 'update';
             showAnyModal('modal-confirm');
             confirmCallback = async () => {
@@ -2134,6 +2179,22 @@
         document.querySelectorAll('.nav-item').forEach(el => {
             el.onclick = () => switchPage(el.dataset.page);
         });
+
+        // 下滑隐藏 dock、上滑回显；回顶部强制显示，6px 阈值防抖动
+        (function initDockAutoHide() {
+            const nav = document.querySelector('.nav');
+            let lastY = window.scrollY || 0, ticking = false;
+            const update = () => {
+                ticking = false;
+                const y = window.scrollY || document.documentElement.scrollTop || 0;
+                if (y < 40 || y < lastY - 6) nav.classList.remove('nav-hidden');
+                else if (y > lastY + 6) nav.classList.add('nav-hidden');
+                lastY = y;
+            };
+            window.addEventListener('scroll', () => {
+                if (!ticking) { ticking = true; requestAnimationFrame(update); }
+            }, { passive: true });
+        })();
 
         // 状态页 <-> 配置页左右滑动切换；输入框内触摸不触发，避免干扰文本选择
         (function initSwipeNav() {
@@ -2271,10 +2332,10 @@
                 if (confirmKind === 'clear' && currentLogName) {
                     document.getElementById('confirm-title').textContent = t('confirm.clearTitle');
                     document.getElementById('confirm-message').innerHTML = t('confirm.clearMsg', { name: escapeHtml(currentLogName) });
-                    document.getElementById('confirm-btn').textContent = t('confirm.clearBtn');
+                    setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.clearBtn'));
                 } else {
                     document.getElementById('confirm-title').textContent = t('confirm.delTitle');
-                    document.getElementById('confirm-btn').textContent = t('confirm.delBtn');
+                    setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
                 }
             }
         }
@@ -2320,6 +2381,66 @@
             if (isStatusLoaded) renderStatusFromCache();
         }
 
+        // 服务行图标按钮：颜色语义复用 btn-* 类，title/aria 取现有文案键
+        const ICONS = {
+            open: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+            restart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4v7h-7"/></svg>',
+            stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+            log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+            start: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l13-7.5z"/></svg>',
+            edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5-4-4L4 16z"/><path d="M13.5 5.5l4 4"/></svg>',
+            delete: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/><path d="M10 11v6M14 11v6"/></svg>',
+            refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v6h-6"/></svg>',
+            usage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/></svg>',
+            sort: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M5 16l3 3 3-3M16 19V5M13 8l3-3 3 3"/></svg>',
+            add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+            debug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l6 7-6 7M12 19h8"/></svg>',
+            download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M7 9l5 5 5-5M4 20h16"/></svg>',
+            search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.6-4.6"/></svg>',
+            key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21M18 12v3M21 12v2"/></svg>',
+            token: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v3.5a2 2 0 0 0 0 3V17H4v-3.5a2 2 0 0 0 0-3z"/><path d="M13 7v10"/></svg>',
+            copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></svg>',
+            close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+            pause: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v14M15 5v14"/></svg>',
+            check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>',
+            up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+            down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+            terminal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>',
+            upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
+            eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>',
+            eyeOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.7 9.7 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.9M6.5 7.5A16.4 16.4 0 0 0 2 12s3.5 6 10 6c1.6 0 3-.4 4.3-1"/><path d="M9.9 9.9a2.5 2.5 0 0 0 3.5 3.5"/></svg>',
+            login: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4"/><path d="M4 12h10M10 8l4 4-4 4"/></svg>',
+            merge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4l4 7 4-7h4"/><path d="M12 12v8"/></svg>',
+            replace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h12M13 5l3 3-3 3"/><path d="M20 16H8M11 13l-3 3 3 3"/></svg>',
+            code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5M13 5l-2 14"/></svg>',
+            sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+            pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+            lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+            globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13 0 16M12 4c-2.5 2.5-2.5 13 0 16"/></svg>',
+            clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>',
+            sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>',
+            wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0"/><path d="M12 19h.01"/></svg>',
+            power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.6 6.6a8 8 0 1 0 10.8 0"/></svg>',
+            auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></svg>',
+            moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg>'
+        };
+        // 静态元素用 data-icon 声明图标，此处统一前置注入，避免 HTML 重复内联 SVG
+        document.querySelectorAll('[data-icon]').forEach(el => { if (!el.querySelector('svg')) el.insertAdjacentHTML('afterbegin', ICONS[el.dataset.icon]); });
+        function iconBtn(icon, cls, onclick, key, disabled) {
+            const label = escapeHtml(t(key));
+            return `<button class="icon-btn${cls ? ' ' + cls : ''}" title="${label}" aria-label="${label}" onclick="${onclick}"${disabled ? ' disabled' : ''}>${ICONS[icon]}</button>`;
+        }
+        // 同一按钮随状态换图标与提示（排序/暂停/检查等）
+        function setIconBtn(btn, icon, label) {
+            btn.innerHTML = ICONS[icon];
+            btn.title = label;
+            btn.setAttribute('aria-label', label);
+        }
+        function setSortBtn(type, on) {
+            const b = document.getElementById('sort-' + type + '-btn');
+            if (b) setIconBtn(b, on ? 'check' : 'sort', t(on ? 'btn.sortOk' : 'btn.sort'));
+        }
+
         function renderStatusList(id, services, isTermux) {
             const el = document.getElementById(id);
             const hasAny = !!(services && services.length);
@@ -2333,10 +2454,11 @@
                 const running = s.status === 'running';
                 const port = parseValidPort(s.port);
                 // 打开按钮：运行中且端口合法即显示；直连跳本机链接，管理器走 am 跳转。
+                const openLabel = escapeHtml(t('btn.open'));
                 const openBtn = (running && port !== null)
                     ? (httpMode
-                        ? `<a class="btn btn-md btn-open" style="text-decoration:none;" href="http://${location.hostname}:${port}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${t('btn.open')}</a>`
-                        : `<button class="btn btn-md btn-open" onclick="openSvcPort('${s.port}')">${t('btn.open')}</button>`)
+                        ? `<a class="icon-btn btn-open btn-wide" title="${openLabel}" aria-label="${openLabel}" href="http://${location.hostname}:${port}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${ICONS.open}</a>`
+                        : iconBtn('open', 'btn-open btn-wide', `openSvcPort('${s.port}')`, 'btn.open'))
                     : '';
                 return `
                 <div class="item" onclick="toggleExpand('${id}', ${i}, event)">
@@ -2344,8 +2466,8 @@
                     ${svcItemInfo(s, isTermux, false)}
                     <div class="actions" onclick="event.stopPropagation()">
                         ${running
-                            ? openBtn + `<button class="btn btn-md btn-restart" onclick="restartSvc('${s.name}')">${t('btn.restart')}</button><button class="btn btn-md btn-danger" onclick="stopSvc('${s.name}')">${t('btn.stop')}</button><button class="btn btn-md" onclick="showLog('${s.name}')">${t('btn.log')}</button>`
-                            : `<button class="btn btn-md btn-primary" onclick="startSvc('${isTermux ? 'termux' : 'binary'}','${s.name}')">${t('btn.start')}</button><button class="btn btn-md" onclick="showLog('${s.name}')">${t('btn.log')}</button>`}
+                            ? openBtn + iconBtn('restart', 'btn-restart btn-wide', `restartSvc('${s.name}')`, 'btn.restart') + iconBtn('stop', 'btn-danger btn-wide', `stopSvc('${s.name}')`, 'btn.stop') + iconBtn('log', 'btn-wide', `showLog('${s.name}')`, 'btn.log')
+                            : iconBtn('start', 'btn-gray btn-wide', `startSvc('${isTermux ? 'termux' : 'binary'}','${s.name}')`, 'btn.start') + iconBtn('log', 'btn-wide', `showLog('${s.name}')`, 'btn.log')}
                     </div>
                 </div>
                 <div class="expand" id="expand-${id}-${i}" data-name="${escapeHtml(s.name)}" data-running="${running ? 1 : 0}" style="display:none;">
@@ -2463,7 +2585,7 @@
         let logInflight = null; // 在途请求：暂停/恢复穿插时也保证同一时刻只有一个 readlog
 
         function updateLogRefreshBtn() {
-            document.getElementById('log-refresh-btn').textContent = logAutoRefresh ? t('log.pause') : t('log.resume');
+            setIconBtn(document.getElementById('log-refresh-btn'), logAutoRefresh ? 'pause' : 'refresh', logAutoRefresh ? t('log.pause') : t('log.resume'));
             // 刷新态隐藏顶部/底部按钮、显示清空；暂停态反之
             document.getElementById('log-top-btn').style.display = logAutoRefresh ? 'none' : '';
             document.getElementById('log-bottom-btn').style.display = logAutoRefresh ? 'none' : '';
@@ -2562,7 +2684,7 @@
             const name = currentLogName;
             document.getElementById('confirm-title').textContent = t('confirm.clearTitle');
             document.getElementById('confirm-message').innerHTML = t('confirm.clearMsg', { name: escapeHtml(name) });
-            document.getElementById('confirm-btn').textContent = t('confirm.clearBtn');
+            setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.clearBtn'));
             confirmKind = 'clear';
             showAnyModal('modal-confirm');
             confirmCallback = async () => {
@@ -2718,8 +2840,8 @@
         function renderConfigFromCache() {
             sortMode.termux = false;
             sortMode.binary = false;
-            document.getElementById('sort-termux-btn').textContent = t('btn.sort');
-            document.getElementById('sort-binary-btn').textContent = t('btn.sort');
+            setSortBtn('termux', false);
+            setSortBtn('binary', false);
             document.getElementById('input-sleep').value = configData.sleep_interval;
             document.getElementById('input-server-dir').value = configData.server_dir;
             isTestMode = false;
@@ -2768,10 +2890,10 @@
                 const sorting = sortMode[type];
                 const len = svcArr(type).length;
                 const actions = sorting
-                    ? `<button class="btn btn-md" onclick="moveItem('${type}', ${i}, -1)" ${i === 0 ? 'disabled' : ''}>↑</button>
-                       <button class="btn btn-md" onclick="moveItem('${type}', ${i}, 1)" ${i === len - 1 ? 'disabled' : ''}>↓</button>`
-                    : `<button class="btn btn-lg" onclick="openModal('${type}', ${i})">${t('btn.edit')}</button>
-                       <button class="btn btn-lg btn-danger" onclick="confirmDelete('${type}', ${i})">${t('btn.delete')}</button>`;
+                    ? `<button class="icon-btn" title="↑" aria-label="↑" onclick="moveItem('${type}', ${i}, -1)" ${i === 0 ? 'disabled' : ''}>${ICONS.up}</button>
+                       <button class="icon-btn" title="↓" aria-label="↓" onclick="moveItem('${type}', ${i}, 1)" ${i === len - 1 ? 'disabled' : ''}>${ICONS.down}</button>`
+                    : `${iconBtn('edit', 'btn-wide', `openModal('${type}', ${i})`, 'btn.edit')}
+                       ${iconBtn('delete', 'btn-danger btn-wide', `confirmDelete('${type}', ${i})`, 'btn.delete')}`;
                 return `
                 <div class="item" ${sorting ? '' : `onclick="openModal('${type}', ${i})"`}>
                     ${svcItemInfo(s, isTermux, true)}
@@ -2792,7 +2914,7 @@
 
         function toggleSort(type) {
             sortMode[type] = !sortMode[type];
-            document.getElementById('sort-' + type + '-btn').textContent = sortMode[type] ? t('btn.sortOk') : t('btn.sort');
+            setSortBtn(type, sortMode[type]);
             renderConfigLists();
             // 确认排序只发本类（moveItem 已即时单步落盘，此处兜底整类一次）
             if (!sortMode[type]) saveServicesOnly(type);
@@ -2847,7 +2969,7 @@
         }
 
         function updateUsageRefreshBtn() {
-            document.getElementById('usage-refresh-btn').textContent = usageAuto ? t('log.pause') : t('usage.refresh');
+            setIconBtn(document.getElementById('usage-refresh-btn'), usageAuto ? 'pause' : 'refresh', usageAuto ? t('log.pause') : t('usage.refresh'));
         }
 
         // 自动刷新：上次数据到了再隔 LOG_POLL_MS 拉下一次（链式，慢请求不会叠加排队）；按钮在暂停/刷新间切换
@@ -2960,7 +3082,7 @@
             const name = svcArr(type)[idx].name;
             document.getElementById('confirm-title').textContent = t('confirm.delTitle');
             document.getElementById('confirm-message').innerHTML = t('confirm.delMsg', { name: escapeHtml(name) });
-            document.getElementById('confirm-btn').textContent = t('confirm.delBtn');
+            setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
             confirmKind = 'delete';
             showAnyModal('modal-confirm');
             confirmCallback = async () => {
@@ -3006,7 +3128,7 @@
             confirmCallback = null;
             // 恢复删除弹窗默认文案，防止清空日志的确认文案残留
             document.getElementById('confirm-title').textContent = t('confirm.delTitle');
-            document.getElementById('confirm-btn').textContent = t('confirm.delBtn');
+            setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
         }
 
         document.getElementById('confirm-btn').onclick = () => {
@@ -3459,8 +3581,12 @@
                 if (d.success) {
                     input.value = d.token || '';
                     const days = parseInt(d.days, 10);
-                    document.getElementById('btn-webui-token').textContent =
-                        days > 0 ? t('btn.tokenDays', { d: days }) : t('btn.token');
+                    // 该按钮保留文字：有效期写在文字与 title 上，不走纯图标替换
+                    const tokenBtn = document.getElementById('btn-webui-token');
+                    const tokenLabel = days > 0 ? t('btn.tokenDays', { d: days }) : t('btn.token');
+                    tokenBtn.querySelector('span').textContent = tokenLabel;
+                    tokenBtn.title = tokenLabel;
+                    tokenBtn.setAttribute('aria-label', tokenLabel);
                     // 有效期说明放生成按钮下方 hint：{d} 天内活跃有效（滑动续期）
                     const hint = document.getElementById('webui-token-hint');
                     if (hint) {
