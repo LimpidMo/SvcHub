@@ -20,7 +20,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 
 const REPO = path.resolve(__dirname, '..');
-const WHITE = new Set(['svcusage', 'svcuptime', 'status', 'getconfig', 'getsettings', 'getservices', 'saveconfig', 'savesettings', 'saveservices', 'readlog', 'logs', 'start', 'stop', 'clearlog', 'runcmd', 'runcmdtermux', 'webuistart', 'webuistop', 'webuistatus', 'webuipasswd', 'webuiregen', 'webuitoken', 'getupdates', 'saveupdates', 'updatecheck', 'updateone', 'updateall', 'updatestatus', 'updatestop']);
+const WHITE = new Set(['svcusage', 'svcuptime', 'status', 'getconfig', 'getsettings', 'getservices', 'saveconfig', 'savesettings', 'saveservices', 'readlog', 'logs', 'start', 'stop', 'clearlog', 'runcmd', 'runcmdtermux', 'webuistart', 'webuistop', 'webuistatus', 'webuipasswd', 'webuiregen', 'webuitoken', 'getupdates', 'saveupdates', 'updatecheck', 'updateone', 'updateall', 'updatestatus', 'updatestop', 'cfgls', 'cfgread', 'cfgsave']);
 const OUT_MAX = 512 * 1024;
 
 // 命令行参数：模式必须是第一个参数（reset/stop/reflash），其余为可选隔离参数。
@@ -106,6 +106,8 @@ function setMockScreen(screen, lock) {
 function copyScripts() {
     fs.mkdirSync(path.join(sandbox, 'log'), { recursive: true });
     fs.mkdirSync(path.join(sandbox, 'run'), { recursive: true });
+    fs.mkdirSync(path.join(sandbox, 'files', 'home'), { recursive: true });
+    fs.mkdirSync(path.join(sandbox, 'files', 'usr'), { recursive: true });
     fs.mkdirSync(path.join(sandbox, 'config'), { recursive: true });
     fs.mkdirSync(path.join(sandbox, 'webroot', 'cgi-bin'), { recursive: true });
     fs.mkdirSync(path.join(sandbox, 'run', 'session'), { recursive: true });
@@ -177,16 +179,16 @@ function writeSampleConfig() {
     ];
     fs.writeFileSync(setting, settingLines.join('\n') + '\n');
     const svcLines = [
-        '# svc-v1.4.0',
-        'termux|demo-termux|8080|start|' + demoCmd('demo-termux')+'|echo end-demo-termux',
-        'termux|termux-web|3000|start|' + demoCmd('termux-web')+'|',
-        'termux|termux-idle||stop|' + demoCmd('termux-idle')+'|',
-        'termux|termux-db|5432|stop|' + demoCmd('termux-db')+'|echo end-termux-db',
+        '# svc-v1.5.2 type|name|port|auto|cmd|cfg|end_cmd',
+        'termux|demo-termux|8080|start|' + demoCmd('demo-termux')+'||echo end-demo-termux',
+        'termux|termux-web|3000|start|' + demoCmd('termux-web')+'||',
+        'termux|termux-idle||stop|' + demoCmd('termux-idle')+'||',
+        'termux|termux-db|5432|stop|' + demoCmd('termux-db')+'||echo end-termux-db',
         '# binary',
-        'binary|demo-bin|9090|start|' + demoCmd('demo-bin')+'|echo end-demo-bin',
-        'binary|bin-api|9000|start|' + demoCmd('bin-api')+'|',
-        'binary|bin-worker||stop|' + demoCmd('bin-worker')+'|',
-        'binary|bin-cron|9100|stop|' + demoCmd('bin-cron')+'|echo end-bin-cron',
+        'binary|demo-bin|9090|start|' + demoCmd('demo-bin')+'||echo end-demo-bin',
+        'binary|bin-api|9000|start|' + demoCmd('bin-api')+'||',
+        'binary|bin-worker||stop|' + demoCmd('bin-worker')+'||',
+        'binary|bin-cron|9100|stop|' + demoCmd('bin-cron')+'||echo end-bin-cron',
     ];
     fs.writeFileSync(services, svcLines.join('\n') + '\n');
     return true;
@@ -301,7 +303,7 @@ function mockEnv(extra) {
     const sysPath = '/usr/local/bin:/usr/bin:/bin';
     env.PATH = fb + ':' + sysPath + ':' + (env.PATH || '');
     env.SVCHUB_MOCK = '1';
-    env.SVCHUB_TERMUX_HOME = sandboxMsys;
+    env.SVCHUB_TERMUX_HOME = sandboxMsys + '/files/home';
     env.SVCHUB_SERVER_DIR = sandboxMsys;
     env.SVCHUB_SU_BIN = fb + '/su';
     env.SVCHUB_BUSYBOX = toMsys(path.join(REPO, 'tools', 'busybox.exe'));
@@ -333,7 +335,8 @@ function reapStale() {
 // reap 必须在 service.sh 之前；service.sh 清旧 pid、跑开机命令、拉起 supervisor 真巡检
 reapStale();
 try {
-    execFileSync(BASH, ['-c', 'sh ./service.sh'], { cwd: sandbox, env: mockEnv(), timeout: 15000 });
+    // 用绝对路径启动：MODDIR 必须是绝对路径，Termux home 已位于 files/home，相对日志/pid 路径 cd 后会失效
+    execFileSync(BASH, ['-c', 'sh "$1"', 'sh', sandboxMsys + '/service.sh'], { cwd: sandbox, env: mockEnv(), timeout: 15000 });
     console.log('service.sh 已执行（supervisor 巡检中）');
 } catch (e) {
     console.log('service.sh 执行异常（supervisor 可能未拉起）: ' + e.message);

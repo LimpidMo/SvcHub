@@ -6,12 +6,13 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/svchub-lib.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-mkdir -p "$TMP/config"
+mkdir -p "$TMP/config" "$TMP/files/home" "$TMP/files/usr"
 cp "$ROOT/lib.sh" "$TMP/lib.sh"
 cp -R "$ROOT/lib" "$TMP/lib"
 MODDIR="$TMP"
 SVCHUB_MOCK=1
-export MODDIR SVCHUB_MOCK
+SVCHUB_TERMUX_HOME="$TMP/files/home"
+export MODDIR SVCHUB_MOCK SVCHUB_TERMUX_HOME
 . "$TMP/lib.sh" || { echo "FAIL source lib.sh"; exit 1; }
 
 PASS=0
@@ -455,20 +456,66 @@ prepare_legacy_config 'changed'
 webui_password_default_migrate
 check "migrate changed password flag" 0 "$(setting_file_get webui_password_default)"
 
-# ---------- 服务项 schema 往返（end_cmd 含 |） ----------
-TERMUX_SERVICES='svc-a|80|start|echo a|echo end | tee /dev/null'
-BINARY_SERVICES='svc-b||stop|echo b|false'
+# ---------- 配置文件路径校验 ----------
+check_true "cfg path ok" valid_cfg_path 'conf/app.ini'
+check_true "cfg path hidden dir" valid_cfg_path '.config/app.toml'
+check_false "cfg path empty" valid_cfg_path ''
+check_false "cfg path abs" valid_cfg_path '/etc/passwd'
+check_false "cfg path dotdot" valid_cfg_path '../secret'
+check_false "cfg path mid dotdot" valid_cfg_path 'a/../b'
+check_false "cfg path pipe" valid_cfg_path 'a|b'
+check_false "cfg path double slash" valid_cfg_path 'a//b'
+check_false "cfg path trailing slash" valid_cfg_path 'dir/'
+check "row cfg field" 'conf/a.ini' "$(row_cfg_field 'svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null')"
+
+# ---------- 配置文件基准目录：termux 最上级为 files，兼容旧 home 相对路径 ----------
+mkdir -p "$TMP/files/home/conf" "$TMP/files/usr/etc/nginx"
+printf 'legacy\n' > "$TMP/files/home/conf/a.ini"
+printf 'nginx\n' > "$TMP/files/usr/etc/nginx/nginx.conf"
+FILES_REAL=$(cd "$TMP/files" && pwd -P)
+HOME_REAL=$(cd "$TMP/files/home" && pwd -P)
+check "cfg base termux files" "$FILES_REAL" "$(cfg_base_real termux)"
+cfg_resolve_in_base termux "usr/etc/nginx/nginx.conf"
+check "cfg resolve usr rc" 0 "$?"
+norm_path() { printf '%s' "$1" | tr '\\' '/'; }
+check "cfg resolve usr real" "$(norm_path "$FILES_REAL/usr/etc/nginx/nginx.conf")" "$(norm_path "$CFG_REAL_PATH")"
+check "cfg resolve usr rel" "usr/etc/nginx/nginx.conf" "$CFG_REL_PATH"
+cfg_resolve_in_base termux "home"
+check "cfg resolve home rc" 0 "$?"
+check "cfg resolve home rel" "home" "$CFG_REL_PATH"
+cfg_resolve_in_base termux "conf/a.ini"
+check "cfg legacy resolve rc" 0 "$?"
+check "cfg legacy rel" "home/conf/a.ini" "$CFG_REL_PATH"
+check "cfg legacy real" "$(norm_path "$HOME_REAL/conf/a.ini")" "$(norm_path "$CFG_REAL_PATH")"
+cfg_resolve_in_base termux "conf/none.ini"
+check "cfg missing rc" 3 "$?"
+
+# ---------- 服务项 schema 往返（cfg + end_cmd 含 |） ----------
+TERMUX_SERVICES='svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null'
+BINARY_SERVICES='svc-b||stop|echo b|cfgs/b.conf|false'
 write_services || check "write_services rc" 0 1
 case "$(head -n 1 "$SERVICES_FILE")" in
-'# svc-v1.4.0'*) check "services marker" ok ok ;;
-*) check "services marker" '# svc-v1.4.0' "$(head -n 1 "$SERVICES_FILE")" ;;
+'# svc-v1.5.2'*) check "services marker" ok ok ;;
+*) check "services marker" '# svc-v1.5.2' "$(head -n 1 "$SERVICES_FILE")" ;;
 esac
 TERMUX_SERVICES=""
 BINARY_SERVICES=""
 load_services
-check "termux row roundtrip" 'svc-a|80|start|echo a|echo end | tee /dev/null' "$TERMUX_SERVICES"
-check "binary row roundtrip" 'svc-b||stop|echo b|false' "$BINARY_SERVICES"
-check "pick termux" 'svc-a|80|start|echo a|echo end | tee /dev/null' "$(pick_termux svc-a)"
+check "termux row roundtrip" 'svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null' "$TERMUX_SERVICES"
+check "binary row roundtrip" 'svc-b||stop|echo b|cfgs/b.conf|false' "$BINARY_SERVICES"
+check "pick termux" 'svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null' "$(pick_termux svc-a)"
+check "pick binary" 'svc-b||stop|echo b|cfgs/b.conf|false' "$(pick_binary svc-b)"
+
+# ---------- 旧 services.conf 迁移（v1.4.0 补空 cfg） ----------
+cat > "$SERVICES_FILE" <<'SVCEOF'
+# svc-v1.4.0 type|name|port|auto|cmd|end_cmd
+termux|old-a|80|start|echo a|echo end | tee /dev/null
+# binary
+binary|old-b||stop|echo b|
+SVCEOF
+load_services
+check "v14 termux migrate" 'old-a|80|start|echo a||echo end | tee /dev/null' "$TERMUX_SERVICES"
+check "v14 binary migrate" 'old-b||stop|echo b||' "$BINARY_SERVICES"
 
 printf 'PASS %s / FAIL %s\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

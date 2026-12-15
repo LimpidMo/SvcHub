@@ -1,7 +1,7 @@
 <div align="center">
 <img src="docs/public/images/icon.png" width="150"alt="Icon"/>
 <h1>SvcHub</h1>
-  <a href="./README.md">中文</a> | <a href="./README.en.md">English</a>
+  <a href="./README.md">中文</a> | English
 
   <p>
     <b>A Termux/binary service start and keeplive and update management module, support a variety of start and stop policies, WebUI aggregation management</b>
@@ -43,13 +43,13 @@
 | Service Status | Service Config | Settings |
 |---------|---------|---------|
 | ![Service status](docs/public/images/01-status.png) | ![Service config](docs/public/images/02-config.png ) |![Settings](docs/public/images/03-settings.png)|
-| Start/Stop Features | Binary Update | Service Logs |
-| ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png ) |![Logs](docs/public/images/06-log.png)|
+| Start/Stop Strategy | Binary Update | Config Edit |
+| ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png ) |![Edit](docs/public/images/06-config_edit.png)|
 </div>
 
 ## Core Features
 
-- **WebUI**: bilingual (Chinese/English) interface for unified start/stop, configuration management, service logs and resource usage; browser access supports PWA installation
+- **WebUI**: bilingual (Chinese/English) interface for unified start/stop, configuration management and file editing, service logs and resource usage; browser access supports PWA installation to home
 - **Two service types**: startup configuration and cleanup-command management for **Termux services** and **binary services**. Termux services run without keeping the app in the background and can run as root
 - **Multiple start/stop strategies**: scheduled window start/stop, screen on/off start/stop, Wi-Fi start/stop and more, to meet diverse scheduling needs
 - **Patrol keep-alive**: patrols every 60 seconds by default (configurable 10~86400 seconds), automatically revives services tagged `start`, and rotates logs automatically
@@ -65,13 +65,6 @@
 4. In KernelSU or APatch manager → Modules → open SvcHub → enter the WebUI
 
 > Magisk users have no manager WebUI access. The default setting for the first installation is to enable external access; accessing via the browser, go to `http://127.0.0.1:5555`, with the default password `admin`. A mandatory password change is required upon the first login. KernelSU/APatch default-disable external access. After changing the password, it is enabled within the manager.
-
-## Notes
-
-- Verify the safety of services and commands yourself before adding them to the module; you are responsible for your own actions and their results
-- Termux services require the installed Termux app with the matching package installed via `pkg install`; download binaries for binary services from trusted sources only, and make them executable (`chmod +x`) yourself
-- All scripts are POSIX sh, compatible with Android `/system/bin/sh`
-- Modding has risks — back up your data. The code is fully public; review it before flashing
 
 ## Documentation
 
@@ -94,6 +87,14 @@ Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https:
 
 - [Local Development](https://limpidmo.github.io/SvcHub/en/dev/) — run real scripts in a PC sandbox
 - [Module Build](https://limpidmo.github.io/SvcHub/en/dev/build) — packaging and validation
+
+## Notes
+
+- Verify the safety of services and commands yourself before adding them to the module; you are responsible for your own actions and their results
+- Termux services require the installed Termux app with the matching package installed via `pkg install`; download binaries for binary services from trusted sources only, and make them executable (`chmod +x`) yourself
+- All scripts are POSIX sh, compatible with Android `/system/bin/sh`
+- Modding has risks — back up your data. The code is fully public; review it before flashing
+
 
 ## License
 

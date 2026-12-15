@@ -152,7 +152,8 @@ if (!objText) {
             addKey(m[1], 'data-i18n@' + lineOf(html, m.index));
         }
         for (const m of html.matchAll(/data-i18n-attr="([^"]+)"/g)) {
-            for (const part of m[1].split(/\s+/)) {
+            // 支持「attr:key,attr:key」逗号分隔的多属性声明
+            for (const part of m[1].split(/[\s,]+/)) {
                 const idx = part.indexOf(':');
                 if (idx >= 0) addKey(part.slice(idx + 1), 'data-i18n-attr@' + lineOf(html, m.index));
             }

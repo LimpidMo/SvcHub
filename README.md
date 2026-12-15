@@ -3,7 +3,7 @@
 <div align="center">
 <img src="docs/public/images/icon.png" width="150"alt="Icon"/>
 <h1>SvcHub</h1>
-  <a href="./README.md">中文</a> | <a href="./README.en.md">English</a> 
+  中文 | <a href="./README.en.md">English</a> 
   
   <p>
     <b>一个 Termux / 二进制服务启动、保活和更新的管理模块，支持多种启停策略，WebUI 聚合管理</b>
@@ -46,13 +46,13 @@
 | 服务状态 | 服务配置 | 功能设置|
 |---------|---------|---------|
 | ![服务状态](docs/public/images/01-status.png) | ![服务配置](docs/public/images/02-config.png ) |![功能设置](docs/public/images/03-settings.png)|
-| 启停功能 | 二进制更新 | 服务日志|
-| ![启停功能](docs/public/images/04-start_stop.png) | ![二进制更新](docs/public/images/05-update.png ) |![服务日志](docs/public/images/06-log.png)|
+| 启停策略 | 二进制更新 | 配置编辑|
+| ![启停策略](docs/public/images/04-start_stop.png) | ![二进制更新](docs/public/images/05-update.png ) |![文件编辑](docs/public/images/06-config_edit.png)|
 </div>
 
 ## 核心功能
 
-- **WebUI**：中英双语界面，统一管理服务启停、配置管理、查看服务日志及占用；网页访问支持 PWA 安装
+- **WebUI**：中英双语界面，统一管理服务启停、配置管理及文件编辑、查看服务日志及占用；网页访问支持 PWA 安装至桌面
 - **两类服务**：支持 **Termux 服务** 与 **二进制服务** 的启动配置及收尾命令管理。Termux 服务无需软件挂后台，可以 root 执行
 - **多种启停策略**：支持定时窗口启停、亮屏启停、Wi-Fi 启停等策略满足多样化启停需求
 - **巡检保活**：默认 60 秒巡检一次（可配置 10~86400 秒），自动拉起带 `start` 标签的服务，日志自动轮转
@@ -66,15 +66,9 @@
 2. 在 Root 管理器中 → 模块 → 从本地安装，选择对应 ZIP 文件刷入，音量键可选是否挂载 DNS 解析配置，默认不挂载
 3. 安装完成后重启设备，升级时自动保留已有配置
 4. 在 KernelSU 或 APatch 等管理器 → 模块 → 点击打开 SvcHub → 进入 WebUI
+5. 添加服务项，编辑配置并启动
 
 > Magisk 用户无管理器 WebUI 入口，首次安装默认开启外部访问；浏览器访问 `http://127.0.0.1:5555`，默认密码 `admin`，首次登录强制修改。KernelSU / APatch 默认关闭外部访问，改密后在管理器内开启
-
-## 注意事项
-
-- 请自行确认服务以及命令的安全性，再放到模块中应用和执行，自行对操作和处理结果负责
-- Termux 服务依赖已安装的 Termux 应用并下载`pkg install`对应软件包，二进制服务自行从可信渠道下载使用，并赋权（`chmod +x`）使用。
-- 所有脚本为 POSIX sh，兼容 Android `/system/bin/sh`
-- 玩机有风险，请自行备份数据。代码全公开，请自行检阅后按需刷入
 
 ## 项目文档
 
@@ -95,6 +89,13 @@
 
 - [本地开发联调](https://limpidmo.github.io/SvcHub/dev/) — 电脑沙盒运行真实脚本
 - [模块构建](https://limpidmo.github.io/SvcHub/dev/build) — 打包与校验流程
+
+## 注意事项
+
+- 请自行确认服务以及命令的安全性，再放到模块中应用和执行，自行对操作和处理结果负责
+- Termux 服务依赖已安装的 Termux 应用并下载`pkg install`对应软件包，二进制服务自行从可信渠道下载使用，并赋权（`chmod +x`）使用。
+- 所有脚本为 POSIX sh，兼容 Android `/system/bin/sh`
+- 玩机有风险，请自行备份数据。代码全公开，请自行检阅后按需刷入
 
 ## 许可证
 

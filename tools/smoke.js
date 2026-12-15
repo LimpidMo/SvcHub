@@ -142,6 +142,10 @@ function kv(obj) {
     return Object.keys(obj).map((k) => k + '=' + Buffer.from(String(obj[k]), 'utf8').toString('base64')).join('\n');
 }
 
+function sq(s) {
+    return "'" + String(s).replace(/'/g, "'\\''") + "'";
+}
+
 function cookieFrom(res) {
     const list = res.headers['set-cookie'] || [];
     for (const c of list) {
@@ -167,9 +171,12 @@ async function startSandbox() {
         '--sandbox-root', root,
         '--bridge-port', String(bridgePort),
         '--web-port', String(webPort)], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const sandbox = path.join(root, 'modules', 'SvcHub');
     const ctx = {
         root,
-        sandbox: path.join(root, 'modules', 'SvcHub'),
+        sandbox,
+        files: path.join(sandbox, 'files'),
+        home: path.join(sandbox, 'files', 'home'),
         bridgePort,
         webPort,
         base: 'http://127.0.0.1:' + bridgePort,
@@ -298,18 +305,94 @@ async function testServiceLifecycle(ctx) {
 }
 
 async function testServicesConfig(ctx) {
-    const termRows = 'svc-a|80|start|echo a|echo end | tee /dev/null\nsvc-b||stop|echo b|';
+    const termRows = 'svc-a|80|start|echo a||echo end | tee /dev/null\nsvc-b||stop|echo b||';
     let r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: termRows }));
     ok('saveservices ok', !!(r && r.success === true), JSON.stringify(r));
     const svcs = await execJson(ctx.bridgePort, 'getservices');
     eq('termux rows roundtrip', termRows, svcs && svcs.termux_services);
     ok('getservices has both kinds', !!(svcs && typeof svcs.termux_services === 'string' && typeof svcs.binary_services === 'string'));
     const svcFile = fs.readFileSync(path.join(ctx.sandbox, 'config', 'services.conf'), 'utf8');
-    ok('services marker', svcFile.indexOf('# svc-v1.4.0') === 0);
+    ok('services marker', svcFile.indexOf('# svc-v1.5.2') === 0);
     ok('end_cmd pipe kept', svcFile.indexOf('echo end | tee /dev/null') >= 0);
-    const e = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'bad name|80|start|echo x|' }));
+    const e = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'bad name|80|start|echo x||' }));
     ok('invalid row rejected with line', !!(e && e.success === false && /第 1 行/.test(e.error)), JSON.stringify(e));
     eq('services file unchanged on reject', svcFile, fs.readFileSync(path.join(ctx.sandbox, 'config', 'services.conf'), 'utf8'));
+
+    // cfg 路径校验
+    let badCfg = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'cfg-bad|80|start|echo x|../secret|' }));
+    ok('invalid cfg path rejected with line', !!(badCfg && badCfg.success === false && /第 1 行/.test(badCfg.error)), JSON.stringify(badCfg));
+
+    // 目录浏览 / 读 / 写配置文件：Termux 根为 files，路径相对 files（home/... / usr/...）
+    const confDir = path.join(ctx.home, 'conf');
+    fs.mkdirSync(path.join(confDir, 'sub'), { recursive: true });
+    const confFile = path.join(confDir, 'app.ini');
+    fs.writeFileSync(confFile, 'key=old\n');
+    const cfgRows = termRows + '\ncfg-svc|8081|stop|echo cfg|home/conf/app.ini|';
+    r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: cfgRows }));
+    ok('saveservices with cfg ok', !!(r && r.success === true), JSON.stringify(r));
+    const svcs2 = await execJson(ctx.bridgePort, 'getservices');
+    eq('termux rows with cfg roundtrip', cfgRows, svcs2 && svcs2.termux_services);
+    const st = await execJson(ctx.bridgePort, 'status');
+    const cfgSvc = st && st.termux_services.find((x) => x.name === 'cfg-svc');
+    eq('status carries cfg', 'home/conf/app.ini', cfgSvc && cfgSvc.cfg);
+
+    const ls = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('home/conf').toString('base64')));
+    ok('cfgls conf entries', !!(ls && ls.path === 'home/conf' && Array.isArray(ls.entries)
+        && ls.entries.some((x) => x.name === 'sub' && x.type === 'dir')
+        && ls.entries.some((x) => x.name === 'app.ini' && x.type === 'file')), JSON.stringify(ls));
+    const lsRoot = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(''));
+    ok('cfgls root has home/usr dirs', !!(lsRoot && lsRoot.path === '' && Array.isArray(lsRoot.entries)
+        && lsRoot.entries.some((x) => x.name === 'home' && x.type === 'dir')
+        && lsRoot.entries.some((x) => x.name === 'usr' && x.type === 'dir')), JSON.stringify(lsRoot));
+    const homeLs = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('home').toString('base64')));
+    ok('cfgls home dir', !!(homeLs && homeLs.path === 'home' && homeLs.entries.some((x) => x.name === 'conf' && x.type === 'dir')), JSON.stringify(homeLs));
+    const badLs = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('../').toString('base64')));
+    ok('cfgls traversal rejected', !!(badLs && badLs.error), JSON.stringify(badLs));
+
+    const rd = await execJson(ctx.bridgePort, 'cfgread termux cfg-svc');
+    eq('cfgread content', 'key=old\n', rd && rd.content ? Buffer.from(rd.content, 'base64').toString('utf8') : null);
+    r = await execJson(ctx.bridgePort, 'cfgsave termux cfg-svc', 'content=' + Buffer.from('key=new\n').toString('base64'));
+    ok('cfgsave ok', !!(r && r.success === true && r.running === false), JSON.stringify(r));
+    eq('cfg file updated', 'key=new\n', fs.readFileSync(confFile, 'utf8'));
+
+    const missRows = cfgRows + '\ncfg-miss|8082|stop|echo miss|home/conf/none.ini|';
+    r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: missRows }));
+    const miss = await execJson(ctx.bridgePort, 'cfgread termux cfg-miss');
+    ok('cfgread missing error', !!(miss && miss.error), JSON.stringify(miss));
+    // 超限文件：读与写均拒绝，不依赖 87KB base64 命令行
+    fs.writeFileSync(path.join(confDir, 'big.ini'), Buffer.alloc(65537, 97));
+    const bigRows = missRows + '\ncfg-big|8083|stop|echo big|home/conf/big.ini|';
+    r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: bigRows }));
+    const bigRd = await execJson(ctx.bridgePort, 'cfgread termux cfg-big');
+    ok('cfgread oversize rejected', !!(bigRd && /64KB/.test(bigRd.error || '')), JSON.stringify(bigRd));
+    r = await execJson(ctx.bridgePort, 'cfgsave termux cfg-big', 'content=' + Buffer.from('x').toString('base64'));
+    ok('cfgsave oversize rejected', !!(r && r.success === false && /64KB/.test(r.error)), JSON.stringify(r));
+    eq('cfg file unchanged after reject', 'key=new\n', fs.readFileSync(confFile, 'utf8'));
+
+    // home 外配置（如 nginx/mysql）：仍限制在 files 内
+    const nginxDir = path.join(ctx.files, 'usr', 'etc', 'nginx');
+    fs.mkdirSync(nginxDir, { recursive: true });
+    const nginxFile = path.join(nginxDir, 'nginx.conf');
+    fs.writeFileSync(nginxFile, 'worker_processes 1;\n');
+    const usrRows = bigRows + '\ncfg-usr|8084|stop|echo usr|usr/etc/nginx/nginx.conf|';
+    r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: usrRows }));
+    ok('saveservices usr cfg ok', !!(r && r.success === true), JSON.stringify(r));
+    const usrLs = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('usr/etc/nginx').toString('base64')));
+    ok('cfgls usr nginx dir', !!(usrLs && usrLs.path === 'usr/etc/nginx' && usrLs.entries.some((x) => x.name === 'nginx.conf')), JSON.stringify(usrLs));
+    const usrRd = await execJson(ctx.bridgePort, 'cfgread termux cfg-usr');
+    eq('cfgread usr content', 'worker_processes 1;\n', usrRd && usrRd.content ? Buffer.from(usrRd.content, 'base64').toString('utf8') : null);
+    r = await execJson(ctx.bridgePort, 'cfgsave termux cfg-usr', 'content=' + Buffer.from('worker_processes 2;\n').toString('base64'));
+    ok('cfgsave usr ok', !!(r && r.success === true), JSON.stringify(r));
+    eq('usr cfg file updated', 'worker_processes 2;\n', fs.readFileSync(nginxFile, 'utf8'));
+
+    // 旧配置路径相对 home：files 下不存在时自动回退 home
+    const legacyRows = usrRows + '\ncfg-legacy|8085|stop|echo legacy|conf/app.ini|';
+    r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: legacyRows }));
+    ok('saveservices legacy cfg ok', !!(r && r.success === true), JSON.stringify(r));
+    const legLs = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('conf').toString('base64')));
+    eq('cfgls legacy path normalized', 'home/conf', legLs && legLs.path);
+    const legRd = await execJson(ctx.bridgePort, 'cfgread termux cfg-legacy');
+    eq('cfgread legacy content', 'key=new\n', legRd && legRd.content ? Buffer.from(legRd.content, 'base64').toString('utf8') : null);
 }
 
 async function testUpdates(ctx) {
@@ -467,6 +550,23 @@ async function testExternalAuth(ctx) {
     ok('ext savesettings ok', !!(saveJson && saveJson.success === true));
     const ws2 = await execJson(ctx.bridgePort, 'webuistatus');
     ok('manager sees flag cleared', !!(ws2 && ws2.must_change_password === false), JSON.stringify(ws2));
+    const extLsRes = await request(ctx.ext + '/cgi-bin/api.cgi?a=cfgls&p1=termux&p2=' + encodeURIComponent(Buffer.from('home/conf').toString('base64')), { headers: hdr2 });
+    eq('ext cfgls', 200, extLsRes.status);
+    const extLs = parseJson(extLsRes.body);
+    ok('ext cfgls entries', !!(extLs && Array.isArray(extLs.entries) && extLs.entries.some((x) => x.name === 'app.ini')), extLsRes.body);
+    const extRdRes = await request(ctx.ext + '/cgi-bin/api.cgi?a=cfgread&p1=termux&p2=cfg-svc', { headers: hdr2 });
+    eq('ext cfgread', 200, extRdRes.status);
+    const extRd = parseJson(extRdRes.body);
+    ok('ext cfgread content', !!(extRd && Buffer.from(extRd.content || '', 'base64').toString('utf8').indexOf('key=new') >= 0), extRdRes.body);
+    const extSaveRes = await request(ctx.ext + '/cgi-bin/api.cgi?a=cfgsave&p1=termux&p2=cfg-svc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest', 'Cookie': 'SVC_SESS=' + sess2 },
+        body: 'content=' + Buffer.from('ext=1\n').toString('base64'),
+    });
+    eq('ext cfgsave', 200, extSaveRes.status);
+    const extSave = parseJson(extSaveRes.body);
+    ok('ext cfgsave ok', !!(extSave && extSave.success === true), extSaveRes.body);
+    eq('ext cfg file updated', 'ext=1\n', fs.readFileSync(path.join(ctx.home, 'conf', 'app.ini'), 'utf8'));
     res = await request(ctx.ext + '/cgi-bin/api.cgi?a=logout', { headers: hdr2 });
     eq('ext logout', 200, res.status);
     res = await request(ctx.ext + '/cgi-bin/api.cgi?a=whoami', { headers: hdr2 });

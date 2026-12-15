@@ -4,7 +4,6 @@
 
 #项目相关文件
 dist/
-AGENTS.md
 
 # 文档站忽略（源文件入库，只排除规格/依赖/构建产物）
 docs/superpowers/
