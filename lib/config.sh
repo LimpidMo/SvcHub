@@ -119,16 +119,16 @@ write_settings() {
 	LOAD_CFG_DONE=""
 }
 
-# 服务项写成 services.conf（统一 6 段 type|name|port|auto|cmd|end_cmd，先全部 termux 再 # binary + 全部 binary；原子替换）。
-# 首行 # svc-v1.4.0 为格式标记（附段序说明）：无标记按旧格式解析（旧 5 段补空 end_cmd、更旧 6 段丢 extra），写回即升级。
-# 无参：直接从 load_cfg_sh 的 TERMUX_SERVICES / BINARY_SERVICES（内存统一 5 段 name|port|auto|cmd|end_cmd）读取。
+# 服务项写成 services.conf（统一 7 段 type|name|port|auto|cmd|cfg|end_cmd，先全部 termux 再 # binary + 全部 binary；原子替换）。
+# 首行 # svc-v1.5.2 为格式标记（附段序说明）：旧格式读入迁移（v1.4.0 补空 cfg、旧 5 段 / 更旧 6 段逐级迁移），写回即升级。
+# 无参：直接从 load_cfg_sh 的 TERMUX_SERVICES / BINARY_SERVICES（内存统一 6 段 name|port|auto|cmd|cfg|end_cmd）读取。
 write_services() {
 	local tmp="$SERVICES_FILE.tmp"
 	mkdir -p "$CONFIG_DIR" 2>/dev/null
 	# 单次 awk 拼装（原两个 printf|while 子 shell）：逐行加前缀、剔空行、补标记行
 	TERMUX_SV=$TERMUX_SERVICES BINARY_SV=$BINARY_SERVICES awk '
 	BEGIN {
-		printf "# svc-v1.4.0 type|name|port|auto|cmd|end_cmd\n"
+		printf "# svc-v1.5.2 type|name|port|auto|cmd|cfg|end_cmd\n"
 		n = split(ENVIRON["TERMUX_SV"], a, "\n")
 		for (i = 1; i <= n; i++) if (a[i] != "") printf "termux|%s\n", a[i]
 		printf "# binary\n"
@@ -188,29 +188,33 @@ setting_file_get() {
 	done < "$f"
 }
 
-# 校验后的行（5 段 name|port|auto|cmd|end_cmd）追加到对应内存变量；binary 段数不足视为非法
+# 校验后的行（6 段 name|port|auto|cmd|cfg|end_cmd）追加到对应内存变量；段数不足视为非法
 append_row() {
 	local rest=$2
-	case "$1" in
-	termux)
-		if [ -n "$TERMUX_SERVICES" ]; then TERMUX_SERVICES="$TERMUX_SERVICES
-$rest"; else TERMUX_SERVICES=$rest; fi
-		;;
-	binary)
-		case "$rest" in
-		*\|*\|*\|*\|*) : ;;
-		*) sup_log "$(ui_msg 'services.conf 非法行(binary段数不足)：%s' "$rest")"; return 1 ;;
-		esac
-		if [ -n "$BINARY_SERVICES" ]; then BINARY_SERVICES="$BINARY_SERVICES
-$rest"; else BINARY_SERVICES=$rest; fi
+	case "$rest" in
+	*\|*\|*\|*\|*\|*) : ;;
+	*)
+		if [ "$1" = termux ]; then
+			sup_log "$(ui_msg 'services.conf 非法行(termux段数不足)：%s' "$rest")"
+		else
+			sup_log "$(ui_msg 'services.conf 非法行(binary段数不足)：%s' "$rest")"
+		fi
+		return 1
 		;;
 	esac
+	if [ "$1" = termux ]; then
+		if [ -n "$TERMUX_SERVICES" ]; then TERMUX_SERVICES="$TERMUX_SERVICES
+$rest"; else TERMUX_SERVICES=$rest; fi
+	else
+		if [ -n "$BINARY_SERVICES" ]; then BINARY_SERVICES="$BINARY_SERVICES
+$rest"; else BINARY_SERVICES=$rest; fi
+	fi
 }
 
 # 读 services.conf 到 TERMUX_SERVICES / BINARY_SERVICES（去首段 type；非法行跳过记日志）。
-# 首行 # svc-v1.4.0 为格式标记（end_cmd 恒末段，cmd 禁 |）：
-#   新 6 段 type|name|port|auto|cmd|end_cmd 原样入内存 5 段；
-#   旧 5 段（标记 v1.3.6）补空 end_cmd；更旧 6 段（无标记，第 3 段 extra）丢 extra 补空 end_cmd，写回自动升级。
+# 首行 # svc-v1.5.2 为格式标记（end_cmd 恒末段，cmd/cfg 禁 |）：
+#   新 7 段 type|name|port|auto|cmd|cfg|end_cmd 原样入内存 6 段；
+#   v1.4.0（type|name|port|auto|cmd|end_cmd）补空 cfg；旧 5 段 / 更旧 6 段逐级迁移后补空 cfg，写回自动升级。
 load_services() {
 	local f="$SERVICES_FILE" line type rest name _r1 CR BOM TAB first fmt n1 n2 n3 n4 n5
 	CR=$(printf '\r')
@@ -222,7 +226,11 @@ load_services() {
 	IFS= read -r first < "$f"
 	case "$first" in *"$CR") first=${first%"$CR"} ;; esac
 	case "$first" in "$BOM"*) first=${first#"$BOM"} ;; esac
-	case "$first" in '# svc-v1.4.0'*) fmt=v14 ;; '# svc-v1.3.6'*) fmt=v136 ;; esac
+	case "$first" in
+	'# svc-v1.5.2'*) fmt=v152 ;;
+	'# svc-v1.4.0'*) fmt=v14 ;;
+	'# svc-v1.3.6'*) fmt=v136 ;;
+	esac
 	while IFS= read -r line || [ -n "$line" ]; do
 		case "$line" in *"$CR") line=${line%"$CR"} ;; esac
 		# 清行首 BOM/空格/Tab，否则 type 带前缀全量判非法
@@ -243,28 +251,35 @@ load_services() {
 $line
 SVCEOF
 		case "$fmt" in
+		v152)
+			# 新 7 段：rest = name|port|auto|cmd|cfg|end_cmd（end_cmd 恒末段可含 |）
+			;;
 		v14)
-			# 新 6 段：rest = name|port|auto|cmd|end_cmd 原样保留（end_cmd 恒末段可含 |）
+			# v1.4.0：rest = name|port|auto|cmd|end_cmd，在 cmd 与 end_cmd 间补空 cfg
+			IFS='|' read -r n1 n2 n3 n4 n5 <<SVCEOF
+$rest
+SVCEOF
+			rest="$n1|$n2|$n3|$n4||$n5"
 			;;
 		v136)
-			# 旧 5 段（cmd 为末段）：补空 end_cmd；够 4 段才迁移
+			# 旧 5 段（cmd 为末段）：补空 cfg + end_cmd；够 4 段才迁移
 			case "$rest" in
 			*\|*\|*\|*)
 				IFS='|' read -r n1 n2 n3 n4 <<SVCEOF
 $rest
 SVCEOF
-				rest="$n1|$n2|$n3|$n4|"
+				rest="$n1|$n2|$n3|$n4||"
 				;;
 			esac
 			;;
 		*)
-			# 更旧 6 段（第 3 段 extra）：丢 extra，补空 end_cmd
+			# 更旧 6 段（第 3 段 extra）：丢 extra，补空 cfg + end_cmd
 			case "$rest" in
 			*\|*\|*\|*\|*)
 				IFS='|' read -r n1 n2 n3 n4 n5 <<SVCEOF
 $rest
 SVCEOF
-				rest="$n1|$n2|$n4|$n5|"
+				rest="$n1|$n2|$n4|$n5||"
 				;;
 			esac
 			;;
@@ -368,6 +383,111 @@ pick_binary() {
 # 从配置行列表提取 name 列（每行一个，跳过空行）
 list_names() {
 	awk -F'|' '$1 != "" { print $1 }'
+}
+
+# 按类型取服务行（输出内存 6 段行；无匹配输出空）
+pick_kind_row() {
+	case "$1" in
+	termux) pick_termux "$2" ;;
+	binary) pick_binary "$2" ;;
+	*) return 1 ;;
+	esac
+}
+
+# 取内存服务行的 cfg 字段（第 5 段）
+row_cfg_field() {
+	local _name _port _auto _cmd cfg _rest
+	IFS='|' read -r _name _port _auto _cmd cfg _rest <<EOF
+$1
+EOF
+	printf '%s' "$cfg"
+}
+
+# 配置文件相对路径校验：非空、相对、无 . / .. / // / 尾部 /、无 | 和换行、长度受限
+valid_cfg_path() {
+	local p=$1
+	[ -n "$p" ] || return 1
+	[ "${#p}" -le 1024 ] || return 1
+	case "$p" in
+	/*|*/|*'|'*|*'
+'*) return 1 ;;
+	esac
+	case "/$p/" in
+	*"//"*|*"/./"*|*"/../"*) return 1 ;;
+	esac
+	return 0
+}
+
+# 配置文件基准目录真实路径：termux=TERMUX_HOME 上级 files（含 home/usr），binary=SERVER_DIR；不存在返回 1
+cfg_base_real() {
+	local base
+	case "$1" in
+	termux)
+		[ -n "$TERMUX_HOME" ] || return 1
+		base=$(dirname "$TERMUX_HOME")
+		;;
+	binary) base=$SERVER_DIR ;;
+	*) return 1 ;;
+	esac
+	[ -n "$base" ] && [ -d "$base" ] || return 1
+	( cd "$base" 2>/dev/null && pwd -P ) || return 1
+}
+
+# 真实路径是否位于基准目录内（兼容 Windows/MSYS 反斜杠分隔）
+cfg_path_in_base() {
+	local base=$1 real=$2
+	case "$real" in
+	"$base"|"$base/"*|"$base"\\*) return 0 ;;
+	esac
+	return 1
+}
+
+# 归一化相对路径：termux 旧配置相对 home；files 下不存在但 home 下存在时补 home/ 前缀
+cfg_norm_rel() {
+	local type=$1 rel=$2 base=$3 home home_name
+	if [ "$type" = termux ] && [ -n "$rel" ] && [ -n "$TERMUX_HOME" ]; then
+		home=${TERMUX_HOME%/}
+		if [ -d "$home" ] && [ ! -e "$base/$rel" ] && [ -e "$home/$rel" ]; then
+			home_name=${home##*/}
+			rel="$home_name/$rel"
+		fi
+	fi
+	printf '%s' "$rel"
+}
+
+# 物理路径解析：readlink -f 优先，缺失时回退父目录物理化 + basename
+cfg_realpath() {
+	local p=$1 real d b
+	if real=$(readlink -f "$p" 2>/dev/null) && [ -n "$real" ]; then
+		printf '%s\n' "$real"
+		return 0
+	fi
+	d=$(dirname "$p" 2>/dev/null) || return 1
+	b=$(basename "$p" 2>/dev/null) || return 1
+	d=$( cd "$d" 2>/dev/null && pwd -P ) || return 1
+	printf '%s/%s\n' "${d%/}" "$b"
+}
+
+# 解析基准目录内相对路径：设置 CFG_BASE_REAL / CFG_REAL_PATH / CFG_REL_PATH；0 成功 1 路径非法 2 基准目录缺失 3 目标不存在或越界
+cfg_resolve_in_base() {
+	local type=$1 rel=$2 base real norm
+	base=$(cfg_base_real "$type") || return 2
+	CFG_BASE_REAL=$base
+	if [ -z "$rel" ]; then
+		CFG_REAL_PATH=$base
+		CFG_REL_PATH=""
+		return 0
+	fi
+	valid_cfg_path "$rel" || return 1
+	norm=$(cfg_norm_rel "$type" "$rel" "$base")
+	[ -e "$base/$norm" ] || return 3
+	real=$(cfg_realpath "$base/$norm") || return 3
+	if cfg_path_in_base "$base" "$real"; then
+		CFG_REAL_PATH=$real
+		CFG_REL_PATH=$norm
+		return 0
+	fi
+	return 3
 }
 
 # ---------- 更新条目（config/update.conf） ----------

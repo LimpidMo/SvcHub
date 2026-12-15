@@ -37,15 +37,16 @@ cgi_fail() {
     cgi_status "$1" "" "{\"success\":false,\"error\":\"$(printf '%s' "$2" | json_esc)\"}"
 }
 
-# 读 POST 体前校验长度：空体 400，超 CGI_BODY_MAX 413（超限必须主 shell exit，包在 $(...) 里拦不住）。
+# 读 POST 体前校验长度：空体 400，超上限 413（超限必须主 shell exit，包在 $(...) 里拦不住）。
+# $1=可选上限（默认 CGI_BODY_MAX；cfgsave 传 CFG_BODY_MAX 容纳 64KB 文件的 base64）
 cgi_check_body() {
-    local n=${CONTENT_LENGTH:-0}
+    local n=${CONTENT_LENGTH:-0} limit=${1:-$CGI_BODY_MAX}
     case "$n" in ''|*[!0-9]*) n=0 ;; esac
     if [ "$n" -le 0 ] 2>/dev/null; then
         cgi_fail "400 Bad Request" "$(ui_msg 请求体为空)"
         exit 0
     fi
-    if [ "$n" -gt "$CGI_BODY_MAX" ] 2>/dev/null; then
+    if [ "$n" -gt "$limit" ] 2>/dev/null; then
         cgi_fail "413 Payload Too Large" "$(ui_msg 请求体过大)"
         exit 0
     fi
@@ -183,7 +184,9 @@ require_password_changed() {
 case "$R" in
 status)
     if [ -n "$WEBUI_PASSWORD_HASH" ]; then hp=1; else hp=0; fi
-    cgi_ok "{\"online\":true,\"has_password\":$hp}"
+    LANG_OUT=zh
+    [ "$UI_LANG" = "en" ] && LANG_OUT=en
+    cgi_ok "{\"online\":true,\"has_password\":$hp,\"language\":\"$LANG_OUT\"}"
     ;;
 login)
     [ "$REQUEST_METHOD" = "POST" ] || { cgi_fail "405 Method Not Allowed" "$(ui_msg '仅支持 POST')"; exit 0; }
@@ -303,7 +306,7 @@ webuistart|webuistop)
     # 开关走管理器，CGI 不代理。
     cgi_fail "403 Forbidden" "$(ui_msg 请在管理器内操作)"
     ;;
-svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop)
+svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop|cfgls|cfgread|cfgsave)
     auth_check 1 || { cgi_fail "401 Unauthorized" "$(ui_msg 未登录)"; exit 0; }
     require_password_changed
     # 滑动过期：每次有效访问续满 TTL，锁屏回来不断登。
@@ -329,6 +332,15 @@ svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|s
         OUT=$(api_update_check 2>/dev/null)
         cgi_authed "$OUT"
         ;;
+    cfgsave)
+        # 写配置文件：查询参数带 type/服务名，body 为 content=<base64>
+        cgi_check_body "$CFG_BODY_MAX"
+        P1=$(qparam p1)
+        P2=$(qparam p2)
+        webui_log "$(ui_msg '保存配置文件：%s（%s）' "$(log_flat "${P1:-?}/${P2:-?}")" "$(client_ip)")"
+        OUT=$(cat | api_save_cfg "$P1" "$P2" 2>/dev/null)
+        cgi_authed "$OUT"
+        ;;
     savesettings|saveservices|saveupdates|runcmd|runcmdtermux)
         # body 透传 stdin；空 body 直接拒，防“已保存”假成功。
         cgi_check_body
@@ -341,7 +353,7 @@ svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|s
         esac
         cgi_authed "$OUT"
         ;;
-    start|stop|readlog|clearlog|updateone|updateall|updatestatus|updatestop|svcuptime)
+    start|stop|readlog|clearlog|updateone|updateall|updatestatus|updatestop|svcuptime|cfgls|cfgread)
         # 查询参数转 argv（白名单函数直调，参数经 valid_name 校验）。
         P1=$(qparam p1)
         P2=$(qparam p2)
@@ -350,6 +362,8 @@ svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|s
         stop) webui_log "$(ui_msg '停止服务：%s（%s）' "$(log_flat "${P1:-?}")" "$(client_ip)")"; OUT=$(api_stop_service "$P1" 2>/dev/null) ;;
         svcuptime) OUT=$(api_get_uptime "$P1" 2>/dev/null) ;;
         readlog) OUT=$(api_read_log "$P1" "$P2" 2>/dev/null) ;;
+        cfgls) OUT=$(api_list_cfg "$P1" "$P2" 2>/dev/null) ;;
+        cfgread) OUT=$(api_read_cfg "$P1" "$P2" 2>/dev/null) ;;
         clearlog)
             webui_log "$(ui_msg '清空日志：%s（%s）' "$(log_flat "${P1:-?}")" "$(client_ip)")"
             if clear_log "$P1"; then OUT='{"success":true}'; else OUT="{\"success\":false,\"error\":\"$(ui_msg 名称不合法)\"}"; fi

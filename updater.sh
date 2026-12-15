@@ -93,7 +93,7 @@ update_svc_cmd() {
 	local row cmd
 	row=$(pick_binary "$1")
 	[ -n "$row" ] || return 1
-	IFS='|' read -r _n _p _a cmd _e <<UEOF
+	IFS='|' read -r _n _p _a cmd _cfg _e <<UEOF
 $row
 UEOF
 	printf '%s\n' "$cmd"

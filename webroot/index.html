@@ -148,6 +148,9 @@
         /* 启动按钮：沿用端口标签的灰色底与灰字 */
         .btn-gray { background: var(--port-bg); color: var(--port-fg); border-color: var(--line); }
         .btn-gray:hover { background: var(--port-bg); }
+        .icon-btn.btn-black { background: #111; color: #fff; border-color: #111; }
+        .icon-btn.btn-black:hover { background: #000; border-color: #000; }
+        html[data-theme="dark"] .icon-btn.btn-black { border-color: #3a3a3a; }
         .actions { display: flex; gap: 6px; flex-shrink: 0; align-items: center; }
         /* 一行多控件（输入框+下拉+图标按钮）：统一高度，标签与控件都对齐 */
         .field-row { display: flex; gap: 8px; align-items: flex-end; }
@@ -188,6 +191,30 @@
         .modal-hd { padding: 16px; border-bottom: 1px solid var(--line); font-weight: 500; font-size: 14px; }
         .modal-bd { padding: 16px; overflow-y: auto; flex: 1; }
         .modal-ft { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .cfg-modal { width: 92%; max-width: 560px; height: 78vh; }
+        .cfg-modal .modal-bd { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+        .cfg-pick-modal .modal-bd { padding: 0; overflow-y: auto; }
+        .cfg-path { font-size: 11px; color: var(--muted); font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+        .cfg-modal .form-hint:empty, .cfg-modal .form-error:empty { display: none; }
+        .cfg-editor-stat { font-size: 10px; color: var(--muted); font-family: monospace; white-space: nowrap; }
+        .cfg-editor-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
+        .cfg-panel-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .cfg-panel-row .form-input { flex: 1; min-width: 100px; height: 30px; padding: 5px 8px; font-size: 12px; }
+        .cfg-panel-row .btn { height: 30px; flex-shrink: 0; }
+        .cfg-find-status { font-size: 10px; color: var(--muted); min-height: 12px; }
+        .cfg-case-on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+        .cfg-editor-box { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); overflow: hidden; }
+        .cfg-editor-box:focus-within { border-color: var(--accent); }
+        .cfg-editor-wrap { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+        .cfg-editor-status { flex: 0 0 auto; display: flex; justify-content: flex-end; align-items: center; min-height: 18px; padding: 2px 8px; border-top: 1px solid var(--line); background: var(--bg); }
+        .cfg-gutter { flex: 0 0 auto; padding: 8px 6px 24px 8px; text-align: right; font-family: monospace; font-size: 11px; line-height: 1.6; color: var(--muted); background: var(--bg); border-right: 1px solid var(--line); overflow: hidden; user-select: none; white-space: pre; }
+        .cfg-textarea { flex: 1; min-width: 0; min-height: 0; border: none; border-radius: 0; padding: 8px 10px; resize: none; font-family: monospace; font-size: 11px; line-height: 1.6; white-space: pre; overflow: auto; word-wrap: normal; overflow-wrap: normal; tab-size: 4; overscroll-behavior: contain; }
+        .cfg-textarea:focus { outline: none; border-color: transparent; }
+        .cfg-entry { display: flex; align-items: center; gap: 8px; width: 100%; padding: 11px 16px; border: none; border-bottom: 1px solid var(--line); background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
+        .cfg-entry:last-child { border-bottom: none; }
+        .cfg-entry:disabled { opacity: 0.4; cursor: default; }
+        .cfg-entry svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--muted); }
+        .cfg-entry-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         /* 下拉框统一外观 + 自定义选项弹窗，不用系统原生选择面板 */
         select.btn { appearance: none; -webkit-appearance: none; padding-right: 24px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 11px center, right 7px center; background-size: 4px 4px; background-repeat: no-repeat; }
         .select-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 2px; border: none; border-bottom: 1px solid var(--line); background: none; color: var(--text); font-size: 13px; text-align: left; cursor: pointer; }
@@ -616,6 +643,15 @@
                     <textarea class="form-input form-textarea" id="input-svc-stop" placeholder="可放如：清理注入的 iptables 规则、清理可能的进程残留、删临时文件等命令" data-i18n-attr="placeholder:ph.svcEnd"></textarea>
                     <div class="form-hint" data-i18n="hint.svcEnd">若放同步命令执行会阻塞停止操作，请避免长时间命令</div>
                 </div>
+                <div class="form" style="padding:0;border:none;margin-top:12px;">
+                    <label class="form-label" data-i18n="label.svcCfg">配置文件（可空）</label>
+                    <div class="field-row">
+                        <input type="text" class="form-input" id="input-svc-cfg" readonly placeholder="未选择配置文件" data-i18n-attr="placeholder:ph.svcCfg">
+                        <button class="icon-btn" onclick="pickSvcCfg()" data-icon="folder" data-i18n-attr="title:btn.pickCfg,aria-label:btn.pickCfg"></button>
+                        <button class="icon-btn" onclick="clearSvcCfg()" data-icon="close" data-i18n-attr="title:btn.clearCfg,aria-label:btn.clearCfg"></button>
+                    </div>
+                    <div class="form-hint" data-i18n="hint.svcCfg">从 Termux files（默认 home）/ 服务目录选择文本文件</div>
+                </div>
             </div>
             <div class="modal-ft">
                 <div style="margin-right:auto;display:flex;gap:6px;">
@@ -640,6 +676,68 @@
             <div class="modal-ft">
                 <button class="icon-btn" style="margin-right:auto;" onclick="closeSvcImportModal()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
                 <button class="icon-btn btn-primary" onclick="applySvcImport()" data-icon="edit" data-i18n-attr="title:btn.importFill,aria-label:btn.importFill"></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-cfg-pick">
+        <div class="modal-box cfg-modal cfg-pick-modal">
+            <div class="modal-hd" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span data-i18n="modal.cfgPickTitle">选择配置文件</span>
+                <span class="cfg-path" id="cfg-pick-path"></span>
+            </div>
+            <div class="modal-bd"><div id="cfg-pick-list"></div></div>
+            <div class="modal-ft">
+                <button class="icon-btn" onclick="closeCfgPicker()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-cfg-file">
+        <div class="modal-box cfg-modal">
+            <div class="modal-hd" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span id="cfg-file-title">配置文件</span>
+                <span class="cfg-path" id="cfg-file-path"></span>
+            </div>
+            <div class="modal-bd">
+                <div class="form-hint" id="cfg-file-hint"></div>
+                <div class="form-error" id="cfg-file-error"></div>
+                <div class="cfg-editor-box">
+                    <div class="cfg-editor-wrap">
+                        <div class="cfg-gutter" id="cfg-gutter" aria-hidden="true"></div>
+                        <textarea class="form-input form-textarea cfg-textarea" id="input-cfg-content" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" oninput="onCfgContentInput()" onscroll="syncCfgScroll()" onkeyup="updateCfgStat()" onclick="updateCfgStat()" onfocus="updateCfgStat()"></textarea>
+                    </div>
+                    <div class="cfg-editor-status"><span class="cfg-editor-stat" id="cfg-editor-stat"></span></div>
+                </div>
+                <div class="cfg-editor-panel" id="cfg-search-panel" style="display:none;">
+                    <div class="cfg-panel-row">
+                        <input class="form-input" id="input-cfg-find" autocomplete="off" placeholder="查找内容" data-i18n-attr="placeholder:ph.cfgFind" oninput="updateCfgFindCount()" onkeydown="if(event.key==='Enter'){event.preventDefault();cfgFindStep(event.shiftKey?-1:1);}">
+                        <button type="button" class="btn btn-sm" onclick="cfgFindStep(-1)" data-i18n="cfg.prev">上一个</button>
+                        <button type="button" class="btn btn-sm" onclick="cfgFindStep(1)" data-i18n="cfg.next">下一个</button>
+                        <button type="button" class="btn btn-sm" id="cfg-case-btn" onclick="toggleCfgCase()" title="区分大小写" aria-label="区分大小写" aria-pressed="false" data-i18n-attr="title:cfg.caseSensitive,aria-label:cfg.caseSensitive">Aa</button>
+                    </div>
+                    <div class="cfg-panel-row" id="cfg-replace-row">
+                        <input class="form-input" id="input-cfg-replace" autocomplete="off" placeholder="替换为" data-i18n-attr="placeholder:ph.cfgReplace" onkeydown="if(event.key==='Enter'){event.preventDefault();cfgReplaceOne();}">
+                        <button type="button" class="btn btn-sm" onclick="cfgReplaceOne()" data-i18n="cfg.replaceOne">替换</button>
+                        <button type="button" class="btn btn-sm" onclick="cfgReplaceAll()" data-i18n="cfg.replaceAll">全部替换</button>
+                    </div>
+                    <div class="cfg-find-status" id="cfg-find-status"></div>
+                </div>
+                <div class="cfg-editor-panel" id="cfg-goto-panel" style="display:none;">
+                    <div class="cfg-panel-row">
+                        <input class="form-input" id="input-cfg-goto" type="number" min="1" inputmode="numeric" autocomplete="off" placeholder="行号" data-i18n-attr="placeholder:ph.cfgGoto" onkeydown="if(event.key==='Enter'){event.preventDefault();cfgGoToLine();}">
+                        <button type="button" class="btn btn-sm" onclick="cfgGoToLine()" data-i18n="cfg.goto">跳转</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-ft">
+                <div class="actions" style="margin-right:auto;">
+                    <button type="button" class="icon-btn" id="cfg-search-btn" onclick="toggleCfgSearch()" data-icon="search" data-i18n-attr="title:cfg.searchReplace,aria-label:cfg.searchReplace"></button>
+                    <button type="button" class="icon-btn" id="cfg-goto-btn" onclick="toggleCfgGoto()" data-icon="jump" data-i18n-attr="title:cfg.gotoLine,aria-label:cfg.gotoLine"></button>
+                </div>
+                <button class="icon-btn" id="cfg-file-copy" onclick="copyCfgFile()" data-icon="copy" data-i18n-attr="title:btn.copy,aria-label:btn.copy"></button>
+                <button class="icon-btn" onclick="closeCfgFile()" data-icon="close" data-i18n-attr="title:btn.cancel,aria-label:btn.cancel"></button>
+                <button class="icon-btn btn-primary" id="cfg-file-save" onclick="saveCfgFile()" data-icon="check" data-i18n-attr="title:btn.save,aria-label:btn.save"></button>
             </div>
         </div>
     </div>
@@ -892,8 +990,16 @@
         let deleteInFlight = null;
         // 已提交但后台尚未落盘的服务名：状态页刷新时过滤掉，避免看到"已删却还在"的旧行
         const pendingDeleted = new Set();
-        // 确认弹窗当前语义：delete 删服务 / clear 清日志（语言切换时按此重刷文案）
+        // 确认弹窗当前语义：delete 删服务 / clear 清日志 / cfgUnsaved 丢弃配置修改（语言切换时按此重刷文案）
         let confirmKind = 'delete';
+        // 配置文件选择/编辑状态
+        let cfgPickType = 'termux';
+        let cfgPickPath = '';
+        let cfgPickEntries = [];
+        let cfgPickSeq = 0;
+        let cfgFileSeq = 0;
+        let cfgFile = { type: '', name: '', cfg: '', loaded: false, original: '', saving: false };
+        let cfgFindCase = false;
         const sortMode = { termux: false, binary: false, update: false };
         // 常用时间常量（毫秒）
         const REFRESH_DELAY_MS = 500;   // 启停操作后延迟刷新状态
@@ -1081,6 +1187,22 @@
                 'label.autoKeep': '自动启动 & 保活', 'label.svcName': '服务名称 *（必须）',
                 'label.svcPort': '端口（仅标识，非执行参数）', 'ph.svcPort': '用于打开 Web 页',
                 'label.svcCmd': '启动命令 *（必须）', 'label.rootRun': 'root 运行',
+                'btn.configFile': '配置文件', 'btn.pickCfg': '选择配置文件', 'btn.clearCfg': '清除配置文件',
+                'cfg.searchReplace': '搜索/替换', 'cfg.gotoLine': '跳转到行', 'cfg.prev': '上一个', 'cfg.next': '下一个',
+                'cfg.replaceOne': '替换', 'cfg.replaceAll': '全部替换', 'cfg.goto': '跳转',
+                'cfg.caseSensitive': '区分大小写', 'cfg.matchCount': '匹配 {n} 处', 'cfg.noMatch': '无匹配',
+                'cfg.replaced': '已替换 {n} 处', 'cfg.editorStat': '行 {line}，列 {col} / 共 {total} 行',
+                'ph.cfgFind': '查找内容', 'ph.cfgReplace': '替换为', 'ph.cfgGoto': '行号',
+                'label.svcCfg': '配置文件（可空）', 'ph.svcCfg': '未选择配置文件',
+                'hint.svcCfg': '从 Termux files（默认 home）/ 服务目录选择文本文件',
+                'modal.cfgPickTitle': '选择配置文件', 'cfg.parent': '返回上一级',
+                'cfg.currentPath': '当前目录：{path}', 'cfg.emptyDir': '此目录没有可用文件',
+                'cfg.loadFail': '读取目录失败', 'cfg.readFail': '读取配置文件失败', 'cfg.saveFail': '保存配置文件失败',
+                'cfg.tooLarge': '配置文件超过 64KB', 'cfg.title': '配置文件 - {name}',
+                'cfg.binaryWarn': '检测到二进制内容（含 NUL），保存可能损坏文件，请谨慎操作',
+                'toast.cfgSavedRestart': '配置文件已保存，重启服务后生效',
+                'toast.badCfg': '配置文件路径无效',
+                'confirm.unsavedTitle': '未保存的修改', 'confirm.unsavedMsg': '配置文件有未保存的修改，确定要丢弃吗？', 'confirm.discardBtn': '丢弃',
                 'ph.svcCmd': '并行多服务用 & 分隔，如 a & b ，nginx 等守护进程需前台运行：nginx -g \'daemon off;\'；且命令中不含管道符 | ',
                 'label.svcEnd': '收尾命令（服务停止后执行一次）',
                 'ph.svcEnd': '可放如：清理注入的 iptables 规则、清理可能的进程残留、删临时文件等命令',
@@ -1243,6 +1365,22 @@
                 'label.svcPort': 'Port (label only)',
                 'ph.svcPort': 'Used to open a web page',
                 'label.svcCmd': 'Start Command * (required)', 'label.rootRun': 'Run as root',
+                'btn.configFile': 'Config File', 'btn.pickCfg': 'Choose config file', 'btn.clearCfg': 'Clear config file',
+                'cfg.searchReplace': 'Find & Replace', 'cfg.gotoLine': 'Go to Line', 'cfg.prev': 'Prev', 'cfg.next': 'Next',
+                'cfg.replaceOne': 'Replace', 'cfg.replaceAll': 'Replace All', 'cfg.goto': 'Go',
+                'cfg.caseSensitive': 'Case sensitive', 'cfg.matchCount': '{n} matches', 'cfg.noMatch': 'No matches',
+                'cfg.replaced': 'Replaced {n} matches', 'cfg.editorStat': 'Ln {line}, Col {col} / {total} lines',
+                'ph.cfgFind': 'Find', 'ph.cfgReplace': 'Replace with', 'ph.cfgGoto': 'Line number',
+                'label.svcCfg': 'Config File (optional)', 'ph.svcCfg': 'No config file selected',
+                'hint.svcCfg': 'Pick a text file from Termux files (starts at home) / service directory',
+                'modal.cfgPickTitle': 'Choose Config File', 'cfg.parent': 'Parent folder',
+                'cfg.currentPath': 'Current: {path}', 'cfg.emptyDir': 'No files here',
+                'cfg.loadFail': 'Failed to load directory', 'cfg.readFail': 'Failed to read config file', 'cfg.saveFail': 'Failed to save config file',
+                'cfg.tooLarge': 'Config file exceeds 64KB', 'cfg.title': 'Config File - {name}',
+                'cfg.binaryWarn': 'Binary content detected (NUL bytes); saving may corrupt the file',
+                'toast.cfgSavedRestart': 'Config saved; restart the service to apply',
+                'toast.badCfg': 'Invalid config file path',
+                'confirm.unsavedTitle': 'Unsaved Changes', 'confirm.unsavedMsg': 'The config file has unsaved changes. Discard them?', 'confirm.discardBtn': 'Discard',
                 'ph.svcCmd': 'Use & for parallel services, e.g. a & b. Daemons must run in the foreground: nginx -g \'daemon off;\'. No pipe | allowed',
                 'label.svcEnd': 'Finish Command (runs once after the service stops)',
                 'ph.svcEnd': 'e.g. flush injected iptables rules, clean leftover processes, delete temp files',
@@ -2362,12 +2500,16 @@
             if (typeof pickMode !== 'undefined' && document.getElementById('modal-wifi-pick').classList.contains('show')) {
                 document.getElementById('wifi-pick-title').textContent = pickTitle(pickMode);
             }
-            // 确认弹窗打开中：按 delete/clear 语义重刷文案
+            // 确认弹窗打开中：按 delete/clear/cfgUnsaved 语义重刷文案
             if (document.getElementById('modal-confirm').classList.contains('show')) {
                 if (confirmKind === 'clear' && currentLogName) {
                     document.getElementById('confirm-title').textContent = t('confirm.clearTitle');
                     document.getElementById('confirm-message').innerHTML = t('confirm.clearMsg', { name: escapeHtml(currentLogName) });
                     setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.clearBtn'));
+                } else if (confirmKind === 'cfgUnsaved') {
+                    document.getElementById('confirm-title').textContent = t('confirm.unsavedTitle');
+                    document.getElementById('confirm-message').textContent = t('confirm.unsavedMsg');
+                    setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.discardBtn'));
                 } else {
                     document.getElementById('confirm-title').textContent = t('confirm.delTitle');
                     setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
@@ -2422,6 +2564,8 @@
             restart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.4 5.7"/><path d="M20 4v7h-7"/></svg>',
             stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
             log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+            folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+            file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h4"/></svg>',
             start: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l13-7.5z"/></svg>',
             edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5-4-4L4 16z"/><path d="M13.5 5.5l4 4"/></svg>',
             delete: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/><path d="M10 11v6M14 11v6"/></svg>',
@@ -2432,6 +2576,7 @@
             debug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l6 7-6 7M12 19h8"/></svg>',
             download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10M7 9l5 5 5-5M4 20h16"/></svg>',
             search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.6-4.6"/></svg>',
+            jump: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M4 12h6M4 18h9"/><path d="M18 4v13M15 14l3 3 3-3"/></svg>',
             key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H21M18 12v3M21 12v2"/></svg>',
             token: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v3.5a2 2 0 0 0 0 3V17H4v-3.5a2 2 0 0 0 0-3z"/><path d="M13 7v10"/></svg>',
             copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/></svg>',
@@ -2502,7 +2647,9 @@
                     <div class="actions" onclick="event.stopPropagation()">
                         ${running
                             ? openBtn + iconBtn('restart', 'btn-restart btn-wide', `restartSvc('${s.name}')`, 'btn.restart') + iconBtn('stop', 'btn-danger btn-wide', `stopSvc('${s.name}')`, 'btn.stop') + iconBtn('log', 'btn-wide', `showLog('${s.name}')`, 'btn.log')
-                            : iconBtn('start', 'btn-gray btn-wide', `startSvc('${isTermux ? 'termux' : 'binary'}','${s.name}')`, 'btn.start') + iconBtn('log', 'btn-wide', `showLog('${s.name}')`, 'btn.log')}
+                            : (s.cfg ? iconBtn('code', 'btn-black btn-wide', `openCfgModal('${isTermux ? 'termux' : 'binary'}', '${s.name}', true)`, 'btn.configFile') : '')
+                              + iconBtn('start', 'btn-gray btn-wide', `startSvc('${isTermux ? 'termux' : 'binary'}','${s.name}')`, 'btn.start')
+                              + iconBtn('log', 'btn-wide', `showLog('${s.name}')`, 'btn.log')}
                     </div>
                 </div>
                 <div class="expand" id="expand-${id}-${i}" data-name="${escapeHtml(s.name)}" data-running="${running ? 1 : 0}" style="display:none;">
@@ -2753,18 +2900,18 @@
         // type='termux' -> configData.termux_services；type='binary' -> configData.binary_services
         function svcArr(type) { return type === 'termux' ? configData.termux_services : configData.binary_services; }
 
-        // 管道行解析：两类统一 5 段 name|port|auto|cmd|end_cmd（旧格式由后端迁移补空 end_cmd，前端不兼容）
+        // 管道行解析：两类统一 6 段 name|port|auto|cmd|cfg|end_cmd（旧格式由后端迁移补空 cfg/end_cmd，前端不兼容）
         function parseRows(str, type) {
             const arr = [];
             (str || '').split('\n').forEach(line => {
                 const p = line.trim().split('|');
-                if (p.length >= 5) arr.push({ name: p[0], port: p[1], auto: p[2], cmd: p[3], end: p.slice(4).join('|') });
+                if (p.length >= 6) arr.push({ name: p[0], port: p[1], auto: p[2], cmd: p[3], cfg: p[4], end: p.slice(5).join('|') });
             });
             return arr;
         }
 
         function stringifyRows(arr, type) {
-            return arr.map(s => `${s.name}|${s.port || ''}|${s.auto}|${s.cmd}|${s.end || ''}`).join('\n');
+            return arr.map(s => `${s.name}|${s.port || ''}|${s.auto}|${s.cmd}|${s.cfg || ''}|${s.end || ''}`).join('\n');
         }
 
         // 配置列表骨架只代表"加载中"：加载失败/后端未就绪时摘掉，回到可手动刷新的空态
@@ -2930,7 +3077,8 @@
                 const actions = sorting
                     ? `<button class="icon-btn" title="↑" aria-label="↑" onclick="moveItem('${type}', ${i}, -1)" ${i === 0 ? 'disabled' : ''}>${ICONS.up}</button>
                        <button class="icon-btn" title="↓" aria-label="↓" onclick="moveItem('${type}', ${i}, 1)" ${i === len - 1 ? 'disabled' : ''}>${ICONS.down}</button>`
-                    : `${iconBtn('edit', 'btn-wide', `openModal('${type}', ${i})`, 'btn.edit')}
+                    : `${s.cfg ? iconBtn('code', 'btn-black btn-wide', `openCfgModal('${type}', '${s.name}', false)`, 'btn.configFile') : ''}
+                       ${iconBtn('edit', 'btn-wide', `openModal('${type}', ${i})`, 'btn.edit')}
                        ${iconBtn('delete', 'btn-danger btn-wide', `confirmDelete('${type}', ${i})`, 'btn.delete')}`;
                 return `
                 <div class="item" ${sorting ? '' : `onclick="openModal('${type}', ${i})"`}>
@@ -2948,6 +3096,495 @@
             if (configData.binary_services.length) {
                 bEl.innerHTML = configData.binary_services.map((s, i) => renderRow('binary', s, i, false)).join('');
             } else { bEl.innerHTML = '<div class="empty">' + t('empty.none') + '</div>'; }
+        }
+
+        // —— 服务配置文件：路径校验 / 目录选择 / 查看编辑 ——
+        function isValidCfgPath(p) {
+            if (!p) return true;
+            if (p.length > 1024) return false;
+            if (p[0] === '/' || p[p.length - 1] === '/') return false;
+            if (/[|\r\n]/.test(p)) return false;
+            if (/(^|\/)(\.|\.\.)(\/|$)/.test(p)) return false;
+            if (p.indexOf('//') >= 0) return false;
+            return true;
+        }
+
+        function clearSvcCfg() {
+            const el = document.getElementById('input-svc-cfg');
+            if (el) el.value = '';
+        }
+
+        function pickSvcCfg() {
+            const cur = document.getElementById('input-svc-cfg').value;
+            openCfgPicker(currentSvcType(), cur);
+        }
+
+        function joinCfgPath(dir, name) { return dir ? dir + '/' + name : name; }
+
+        async function openCfgPicker(type, cfgPath) {
+            cfgPickType = type;
+            cfgPickSeq++;
+            const seq = cfgPickSeq;
+            cfgPickPath = '';
+            cfgPickEntries = [];
+            document.getElementById('cfg-pick-path').textContent = '';
+            document.getElementById('cfg-pick-list').innerHTML = '<div class="empty">' + escapeHtml(t('empty.loading')) + '</div>';
+            showAnyModal('modal-cfg-pick');
+            let startDir = '';
+            if (cfgPath && isValidCfgPath(cfgPath)) {
+                const slash = cfgPath.lastIndexOf('/');
+                if (slash > 0) startDir = cfgPath.slice(0, slash);
+            }
+            // Termux 根目录是 files（含 home/usr），未指定目录时默认展示 home
+            if (!startDir && type === 'termux') startDir = 'home';
+            const fallbackDir = type === 'termux' ? 'home' : '';
+            if (startDir) {
+                const ok = await loadCfgDir(type, startDir, seq, true);
+                if (!ok && seq === cfgPickSeq) {
+                    await loadCfgDir(type, startDir === fallbackDir ? '' : fallbackDir, seq, false);
+                }
+            } else {
+                await loadCfgDir(type, '', seq, false);
+            }
+        }
+
+        function closeCfgPicker() {
+            cfgPickSeq++;
+            hideAnyModal('modal-cfg-pick');
+        }
+
+        async function loadCfgDir(type, rel, seq, quiet) {
+            const r = await invoke('cfgls ' + sq(type) + ' ' + sq(toB64(rel)));
+            if (seq !== cfgPickSeq) return false;
+            if (r.errno === 401 || r.errno === 404) { hideAnyModal('modal-cfg-pick'); return false; }
+            let d = null;
+            if (r.errno === 0 && r.stdout) { try { d = JSON.parse(r.stdout); } catch (e) { d = null; } }
+            if (!d || d.error) {
+                if (!quiet) {
+                    document.getElementById('cfg-pick-list').innerHTML = '<div class="empty">' + escapeHtml((d && d.error) || t('cfg.loadFail')) + '</div>';
+                }
+                return false;
+            }
+            cfgPickPath = d.path || '';
+            cfgPickEntries = Array.isArray(d.entries) ? d.entries : [];
+            renderCfgPickList();
+            return true;
+        }
+
+        function renderCfgPickList() {
+            const list = [];
+            list.push(`<button class="cfg-entry"${cfgPickPath ? '' : ' disabled'} onclick="cfgPickParent()">${ICONS.up}<span class="cfg-entry-name">${escapeHtml(t('cfg.parent'))}</span></button>`);
+            cfgPickEntries.forEach((e, i) => {
+                const icon = e.type === 'dir' ? ICONS.folder : ICONS.file;
+                const act = e.type === 'dir' ? `cfgPickEnter(${i})` : `cfgPickChoose(${i})`;
+                list.push(`<button class="cfg-entry" onclick="${act}">${icon}<span class="cfg-entry-name">${escapeHtml(e.name)}</span></button>`);
+            });
+            if (!cfgPickEntries.length) list.push('<div class="empty">' + escapeHtml(t('cfg.emptyDir')) + '</div>');
+            const rootLabel = cfgPickType === 'termux' ? 'files' : '/';
+            document.getElementById('cfg-pick-path').textContent = t('cfg.currentPath', { path: cfgPickPath || rootLabel });
+            document.getElementById('cfg-pick-list').innerHTML = list.join('');
+        }
+
+        function renderCfgPickLoading() {
+            document.getElementById('cfg-pick-list').innerHTML = '<div class="empty">' + escapeHtml(t('empty.loading')) + '</div>';
+        }
+
+        async function cfgPickParent() {
+            if (!cfgPickPath) return;
+            const slash = cfgPickPath.lastIndexOf('/');
+            const parent = slash > 0 ? cfgPickPath.slice(0, slash) : '';
+            cfgPickSeq++;
+            const seq = cfgPickSeq;
+            renderCfgPickLoading();
+            await loadCfgDir(cfgPickType, parent, seq, false);
+        }
+
+        async function cfgPickEnter(i) {
+            const e = cfgPickEntries[i];
+            if (!e) return;
+            const dir = joinCfgPath(cfgPickPath, e.name);
+            cfgPickSeq++;
+            const seq = cfgPickSeq;
+            renderCfgPickLoading();
+            await loadCfgDir(cfgPickType, dir, seq, false);
+        }
+
+        function cfgPickChoose(i) {
+            const e = cfgPickEntries[i];
+            if (!e) return;
+            document.getElementById('input-svc-cfg').value = joinCfgPath(cfgPickPath, e.name);
+            closeCfgPicker();
+        }
+
+        function lookupServiceCfg(type, name, fromStatus) {
+            const arr = fromStatus
+                ? (type === 'binary' ? statusData.binary_services : statusData.termux_services)
+                : svcArr(type);
+            const s = (arr || []).find(x => x.name === name);
+            return s ? (s.cfg || '') : '';
+        }
+
+        // —— 配置文件编辑器：行号 / 不换行横向滚动 / 查找替换 / 跳转行 ——
+        function cfgLineCount(v) { return v.split('\n').length; }
+
+        function cfgEscapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+        function updateCfgGutter() {
+            const ta = document.getElementById('input-cfg-content');
+            const g = document.getElementById('cfg-gutter');
+            const n = cfgLineCount(ta.value);
+            if (g.dataset.lines !== String(n)) {
+                let lines = '';
+                for (let i = 1; i <= n; i++) lines += (i > 1 ? '\n' : '') + i;
+                g.textContent = lines;
+                g.dataset.lines = String(n);
+            }
+            g.scrollTop = ta.scrollTop;
+        }
+
+        function syncCfgScroll() {
+            const ta = document.getElementById('input-cfg-content');
+            const g = document.getElementById('cfg-gutter');
+            if (g) g.scrollTop = ta.scrollTop;
+        }
+
+        function updateCfgStat() {
+            const ta = document.getElementById('input-cfg-content');
+            const stat = document.getElementById('cfg-editor-stat');
+            if (!stat) return;
+            if (!cfgFile.loaded && !ta.value) { stat.textContent = ''; return; }
+            const val = ta.value;
+            const pos = Math.min(ta.selectionStart || 0, val.length);
+            const before = val.slice(0, pos);
+            const line = cfgLineCount(before);
+            const col = pos - before.lastIndexOf('\n');
+            stat.textContent = t('cfg.editorStat', { line: line, col: col, total: cfgLineCount(val) });
+        }
+
+        function resetCfgEditorView() {
+            const ta = document.getElementById('input-cfg-content');
+            const g = document.getElementById('cfg-gutter');
+            ta.value = '';
+            ta.scrollTop = 0;
+            ta.scrollLeft = 0;
+            g.textContent = '';
+            g.dataset.lines = '';
+            document.getElementById('cfg-editor-stat').textContent = '';
+            document.getElementById('cfg-find-status').textContent = '';
+        }
+
+        function getCfgMatches() {
+            const q = document.getElementById('input-cfg-find').value;
+            if (!q) return [];
+            const val = document.getElementById('input-cfg-content').value;
+            const re = new RegExp(cfgEscapeRegExp(q), cfgFindCase ? 'g' : 'gi');
+            const out = [];
+            let m;
+            while ((m = re.exec(val)) !== null) {
+                out.push({ i: m.index, l: m[0].length });
+            }
+            return out;
+        }
+
+        function updateCfgFindCount() {
+            const panel = document.getElementById('cfg-search-panel');
+            const status = document.getElementById('cfg-find-status');
+            if (!panel || panel.style.display === 'none') return;
+            const q = document.getElementById('input-cfg-find').value;
+            if (!q) { status.textContent = ''; return; }
+            const ms = getCfgMatches();
+            if (!ms.length) { status.textContent = t('cfg.noMatch'); return; }
+            const ta = document.getElementById('input-cfg-content');
+            const pos = ms.findIndex(m => m.i === ta.selectionStart && m.l === ta.selectionEnd - ta.selectionStart);
+            status.textContent = pos >= 0 ? (pos + 1) + '/' + ms.length : t('cfg.matchCount', { n: ms.length });
+        }
+
+        function cfgLineStart(val, line) {
+            let idx = 0;
+            for (let i = 1; i < line; i++) {
+                const nl = val.indexOf('\n', idx);
+                if (nl < 0) break;
+                idx = nl + 1;
+            }
+            return idx;
+        }
+
+        function scrollCfgToLine(line) {
+            const ta = document.getElementById('input-cfg-content');
+            const lh = parseFloat(getComputedStyle(ta).lineHeight) || 18;
+            const max = Math.max(0, ta.scrollHeight - ta.clientHeight);
+            const top = Math.max(0, Math.min(max, (line - 1) * lh - ta.clientHeight / 2 + lh / 2));
+            ta.scrollTop = top;
+            syncCfgScroll();
+        }
+
+        function scrollCfgToIndex(idx) {
+            const ta = document.getElementById('input-cfg-content');
+            const val = ta.value;
+            const before = val.slice(0, idx);
+            const line = cfgLineCount(before);
+            const col = idx - before.lastIndexOf('\n') - 1;
+            scrollCfgToLine(line);
+            const cs = getComputedStyle(ta);
+            if (!scrollCfgToIndex.ctx) scrollCfgToIndex.ctx = document.createElement('canvas').getContext('2d');
+            const ctx = scrollCfgToIndex.ctx;
+            ctx.font = cs.font || (cs.fontSize + ' ' + cs.fontFamily);
+            const cw = ctx.measureText('M').width || 7;
+            const padLeft = parseFloat(cs.paddingLeft) || 0;
+            const x = padLeft + col * cw;
+            if (x < ta.scrollLeft + 20 || x > ta.scrollLeft + ta.clientWidth - 40) {
+                ta.scrollLeft = Math.max(0, x - ta.clientWidth / 2);
+            }
+        }
+
+        function selectCfgMatch(m) {
+            const ta = document.getElementById('input-cfg-content');
+            ta.focus();
+            ta.setSelectionRange(m.i, m.i + m.l);
+            scrollCfgToIndex(m.i);
+            updateCfgStat();
+            updateCfgFindCount();
+        }
+
+        function onCfgContentInput() {
+            updateCfgGutter();
+            updateCfgStat();
+            updateCfgFindCount();
+        }
+
+        function toggleCfgSearch() {
+            const panel = document.getElementById('cfg-search-panel');
+            const show = panel.style.display === 'none';
+            panel.style.display = show ? '' : 'none';
+            if (show) {
+                document.getElementById('cfg-goto-panel').style.display = 'none';
+                const inp = document.getElementById('input-cfg-find');
+                inp.focus();
+                inp.select();
+                updateCfgFindCount();
+            }
+        }
+
+        function toggleCfgGoto() {
+            const panel = document.getElementById('cfg-goto-panel');
+            const show = panel.style.display === 'none';
+            panel.style.display = show ? '' : 'none';
+            if (show) {
+                document.getElementById('cfg-search-panel').style.display = 'none';
+                const ta = document.getElementById('input-cfg-content');
+                const pos = Math.min(ta.selectionStart || 0, ta.value.length);
+                const inp = document.getElementById('input-cfg-goto');
+                inp.value = String(cfgLineCount(ta.value.slice(0, pos)));
+                inp.focus();
+                inp.select();
+            }
+        }
+
+        function toggleCfgCase() {
+            cfgFindCase = !cfgFindCase;
+            const b = document.getElementById('cfg-case-btn');
+            b.classList.toggle('cfg-case-on', cfgFindCase);
+            b.setAttribute('aria-pressed', cfgFindCase ? 'true' : 'false');
+            updateCfgFindCount();
+        }
+
+        function cfgFindStep(dir) {
+            const ta = document.getElementById('input-cfg-content');
+            const q = document.getElementById('input-cfg-find').value;
+            if (!q) { document.getElementById('input-cfg-find').focus(); return; }
+            const ms = getCfgMatches();
+            const status = document.getElementById('cfg-find-status');
+            if (!ms.length) { status.textContent = t('cfg.noMatch'); return; }
+            let match;
+            if (dir > 0) {
+                match = ms.find(m => m.i >= ta.selectionEnd) || ms[0];
+            } else {
+                let prev = null;
+                for (const m of ms) { if (m.i < ta.selectionStart) prev = m; else break; }
+                match = prev || ms[ms.length - 1];
+            }
+            selectCfgMatch(match);
+        }
+
+        function cfgReplaceOne() {
+            const ta = document.getElementById('input-cfg-content');
+            const q = document.getElementById('input-cfg-find').value;
+            if (!q) { document.getElementById('input-cfg-find').focus(); return; }
+            const ms = getCfgMatches();
+            const status = document.getElementById('cfg-find-status');
+            if (!ms.length) { status.textContent = t('cfg.noMatch'); return; }
+            const match = ms.find(m => m.i >= ta.selectionEnd) || ms[0];
+            const repl = document.getElementById('input-cfg-replace').value;
+            const val = ta.value;
+            ta.value = val.slice(0, match.i) + repl + val.slice(match.i + match.l);
+            const caret = match.i + repl.length;
+            ta.focus();
+            ta.setSelectionRange(caret, caret);
+            onCfgContentInput();
+            scrollCfgToIndex(match.i);
+            updateCfgStat();
+        }
+
+        function cfgReplaceAll() {
+            const ta = document.getElementById('input-cfg-content');
+            const q = document.getElementById('input-cfg-find').value;
+            if (!q) { document.getElementById('input-cfg-find').focus(); return; }
+            const re = new RegExp(cfgEscapeRegExp(q), cfgFindCase ? 'g' : 'gi');
+            const val = ta.value;
+            const count = (val.match(re) || []).length;
+            const status = document.getElementById('cfg-find-status');
+            if (!count) { status.textContent = t('cfg.noMatch'); return; }
+            re.lastIndex = 0;
+            const repl = document.getElementById('input-cfg-replace').value;
+            const caret = Math.min(ta.selectionStart || 0, val.length);
+            ta.value = val.replace(re, () => repl);
+            ta.focus();
+            const nextCaret = Math.min(caret, ta.value.length);
+            ta.setSelectionRange(nextCaret, nextCaret);
+            onCfgContentInput();
+            updateCfgStat();
+            toast(t('cfg.replaced', { n: count }));
+        }
+
+        function cfgGoToLine() {
+            const ta = document.getElementById('input-cfg-content');
+            const inp = document.getElementById('input-cfg-goto');
+            const total = cfgLineCount(ta.value);
+            let n = parseInt(inp.value, 10);
+            if (!Number.isFinite(n)) n = 1;
+            n = Math.max(1, Math.min(total, n));
+            const start = cfgLineStart(ta.value, n);
+            ta.focus();
+            ta.setSelectionRange(start, start);
+            scrollCfgToLine(n);
+            updateCfgStat();
+            document.getElementById('cfg-goto-panel').style.display = 'none';
+        }
+
+        function openCfgModal(type, name, fromStatus) {
+            cfgFile = {
+                type: type, name: name,
+                cfg: lookupServiceCfg(type, name, fromStatus),
+                loaded: false, original: '', saving: false
+            };
+            document.getElementById('cfg-file-title').textContent = t('cfg.title', { name: name });
+            document.getElementById('cfg-file-path').textContent = cfgFile.cfg || '';
+            const ta = document.getElementById('input-cfg-content');
+            ta.readOnly = false;
+            resetCfgEditorView();
+            cfgFindCase = false;
+            const caseBtn = document.getElementById('cfg-case-btn');
+            caseBtn.classList.remove('cfg-case-on');
+            caseBtn.setAttribute('aria-pressed', 'false');
+            document.getElementById('input-cfg-find').value = '';
+            document.getElementById('input-cfg-replace').value = '';
+            document.getElementById('cfg-search-panel').style.display = 'none';
+            document.getElementById('cfg-goto-panel').style.display = 'none';
+            document.getElementById('cfg-replace-row').style.display = '';
+            document.getElementById('cfg-file-error').textContent = '';
+            document.getElementById('cfg-file-hint').style.color = '';
+            document.getElementById('cfg-file-hint').textContent = t('empty.loading');
+            document.getElementById('cfg-file-save').disabled = true;
+            showAnyModal('modal-cfg-file');
+            loadCfgFileContent();
+        }
+
+        async function loadCfgFileContent() {
+            const cur = cfgFile;
+            const seq = ++cfgFileSeq;
+            cur.loaded = false;
+            document.getElementById('cfg-file-error').textContent = '';
+            document.getElementById('cfg-file-hint').style.color = '';
+            document.getElementById('cfg-file-hint').textContent = t('empty.loading');
+            document.getElementById('cfg-file-save').disabled = true;
+            const r = await invoke('cfgread ' + sq(cur.type) + ' ' + sq(cur.name));
+            if (seq !== cfgFileSeq || cur !== cfgFile) return;
+            if (r.errno === 401 || r.errno === 404) { hideAnyModal('modal-cfg-file'); return; }
+            let d = null;
+            if (r.errno === 0 && r.stdout) { try { d = JSON.parse(r.stdout); } catch (e) { d = null; } }
+            if (!d || d.error) {
+                document.getElementById('cfg-file-hint').textContent = '';
+                document.getElementById('cfg-file-error').textContent = (d && d.error) || t('cfg.readFail');
+                resetCfgEditorView();
+                return;
+            }
+            const b64 = d.content || '';
+            let binary = false;
+            try { binary = atob(b64).indexOf('\0') >= 0; } catch (e) { binary = false; }
+            let text = '';
+            try { text = base64ToUtf8(b64); } catch (e) { text = ''; }
+            const ta = document.getElementById('input-cfg-content');
+            ta.value = text;
+            ta.setSelectionRange(0, 0);
+            ta.scrollTop = 0;
+            ta.scrollLeft = 0;
+            cur.original = ta.value;
+            cur.loaded = true;
+            updateCfgGutter();
+            updateCfgStat();
+            updateCfgFindCount();
+            const hint = document.getElementById('cfg-file-hint');
+            hint.textContent = binary ? t('cfg.binaryWarn') : '';
+            hint.style.color = binary ? 'var(--warn-fg)' : '';
+            document.getElementById('cfg-file-save').disabled = false;
+        }
+
+        function copyCfgFile() {
+            copyText(document.getElementById('input-cfg-content').value, () => toast(t('toast.copied')));
+        }
+
+        async function saveCfgFile() {
+            if (cfgFile.saving || !cfgFile.loaded) return;
+            const cur = cfgFile;
+            const ta = document.getElementById('input-cfg-content');
+            const content = ta.value;
+            const errEl = document.getElementById('cfg-file-error');
+            errEl.textContent = '';
+            try {
+                if (new TextEncoder().encode(content).length > 65536) { errEl.textContent = t('cfg.tooLarge'); return; }
+            } catch (e) { /* 无 TextEncoder 时交由后端校验 */ }
+            cur.saving = true;
+            const saveBtn = document.getElementById('cfg-file-save');
+            saveBtn.disabled = true;
+            try {
+                const r = await runAction('cfgsave ' + sq(cur.type) + ' ' + sq(cur.name), 'content=' + toB64(content));
+                if (r.errno === 401 || r.errno === 404) { hideAnyModal('modal-cfg-file'); return; }
+                let d = null;
+                if (r.errno === 0 && r.stdout) { try { d = JSON.parse(r.stdout); } catch (e) { d = null; } }
+                if (cur !== cfgFile) return;
+                if (d && d.success) {
+                    cur.original = ta.value;
+                    cfgFileSeq++;
+                    hideAnyModal('modal-cfg-file');
+                    toast(d.running ? t('toast.cfgSavedRestart') : t('toast.saved'));
+                } else {
+                    const msg = (d && d.error) || t('cfg.saveFail');
+                    errEl.textContent = msg;
+                    toast(msg, true);
+                }
+            } finally {
+                cur.saving = false;
+                if (cur === cfgFile) saveBtn.disabled = !cur.loaded;
+            }
+        }
+
+        function closeCfgFile() {
+            const ta = document.getElementById('input-cfg-content');
+            if (cfgFile.loaded && ta.value !== cfgFile.original) {
+                document.getElementById('confirm-title').textContent = t('confirm.unsavedTitle');
+                document.getElementById('confirm-message').textContent = t('confirm.unsavedMsg');
+                setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.discardBtn'));
+                confirmKind = 'cfgUnsaved';
+                showAnyModal('modal-confirm');
+                confirmCallback = () => {
+                    closeConfirm();
+                    cfgFileSeq++;
+                    hideAnyModal('modal-cfg-file');
+                };
+                return;
+            }
+            cfgFileSeq++;
+            hideAnyModal('modal-cfg-file');
         }
 
         function toggleSort(type) {
@@ -3257,7 +3894,7 @@
         function openModal(type, idx) {
             const editing = typeof idx === 'number' && idx >= 0;
             const s = editing ? svcArr(type)[idx]
-                : { name: '', port: '', auto: 'start', cmd: '', end: '' };
+                : { name: '', port: '', auto: 'start', cmd: '', end: '', cfg: '' };
             const label = type === 'termux' ? 'Termux' : t('modal.svcTypeBinary');
             document.getElementById('edit-svc-type').value = type;
             document.getElementById('modal-svc-title').textContent = editing ? t('modal.svcEdit', { type: label }) : t('modal.svcAddType', { type: label });
@@ -3271,6 +3908,7 @@
             const endVal = displayCmd(s.end || '');
             document.getElementById('input-svc-stop').value = endVal;
             document.getElementById('svc-stop-box').style.display = endVal ? 'block' : 'none';
+            document.getElementById('input-svc-cfg').value = s.cfg || '';
             document.getElementById('input-svc-cmd').value = displayCmd(s.cmd);
             showAnyModal('modal-svc');
         }
@@ -3299,6 +3937,7 @@
                 port: el('input-svc-port').value.trim(),
                 auto: el('input-svc-auto').checked,
                 cmd: el('input-svc-cmd').value,
+                cfg: el('input-svc-cfg').value,
                 end: el('svc-stop-box').style.display === 'none' ? '' : el('input-svc-stop').value
             };
             if (data.kind === 'termux') data.root = el('input-svc-root').checked;
@@ -3311,6 +3950,7 @@
             el('input-svc-port').value = s.port;
             el('input-svc-auto').checked = s.auto;
             el('input-svc-cmd').value = s.cmd;
+            el('input-svc-cfg').value = s.cfg || '';
             el('input-svc-stop').value = s.end;
             // 与 openModal 同规则：收尾命令有值才展开输入区
             el('svc-stop-box').style.display = s.end ? 'block' : 'none';
@@ -3346,13 +3986,15 @@
                 port: String(v.port || '').trim(),
                 auto: v.auto !== false && v.auto !== 'stop',
                 cmd: String(v.cmd || ''),
+                cfg: String(v.cfg || ''),
                 end: String(v.end || ''),
                 root: v.root === true || v.root === '1'
             };
-            // 与保存路径同规则：name 非空合法、cmd 非空无管道、port 复用打开按钮的 1~65535 判定（可空）；end/cmd 存储态可为字面 \n
+            // 与保存路径同规则：name 非空合法、cmd 非空无管道、port 复用打开按钮的 1~65535 判定（可空）；cfg 须为合法相对路径
             if (!s.name || !s.cmd
                 || !/^[A-Za-z0-9._-]+$/.test(s.name)
                 || (s.port && parseValidPort(s.port) === null)
+                || !isValidCfgPath(s.cfg)
                 || /[|]/.test(s.cmd) || /[|]/.test(s.end)) {
                 errEl.textContent = t('toast.importBad');
                 return null;
@@ -3388,10 +4030,12 @@
                 port: el('input-svc-port').value.trim(),
                 auto: el('input-svc-auto').checked ? 'start' : 'stop',
                 cmd: normalizeCmd(el('input-svc-cmd').value),
+                cfg: el('input-svc-cfg').value,
                 end: normalizeCmd(el('input-svc-stop').value)
             };
             if (!s.name || !s.cmd) { toast(t('toast.required'), true); return; }
             if (/[|]/.test(s.cmd)) { toast(t('toast.noPipe'), true); return; }
+            if (!isValidCfgPath(s.cfg)) { toast(t('toast.badCfg'), true); return; }
             const nameErr = checkServiceName(s.name);
             if (nameErr) { toast(t(nameErr), true); return; }
             // 全服务项查重：pid/日志/Wi-Fi 选择均按 name 索引，跨类同名必冲突（编辑排除自身）
@@ -4114,6 +4758,16 @@
                     hideDebug();
                     document.querySelector('.container').style.display = 'none';
                     document.querySelector('.nav').style.display = 'none';
+                    // 登录页语言以后端配置为准，避免外部浏览器残留 localStorage 让登录页默认英文
+                    try {
+                        const st = await fetch('cgi-bin/api.cgi?a=status', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                        if (st.ok) {
+                            const d = await st.json();
+                            const v = d.language === 'en' ? 'en' : 'zh';
+                            try { localStorage.setItem(LANG_KEY, v); } catch (e) { /* 存储不可用仅本次会话生效 */ }
+                            applyLang(v);
+                        }
+                    } catch (e) { /* 状态接口不可达时沿用本机语言 */ }
                     httpCheckAuth();
                     return;
                 }

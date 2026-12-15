@@ -88,6 +88,7 @@ ui_msg() {
 	'熄屏非白名单') printf 'screen off, not whitelisted' ;;
 	# ---- 配置加载（services.conf 非法行） ----
 	'services.conf 非法行(binary段数不足)：%s') printf 'services.conf invalid line (binary has too few fields): %s' "$1" ;;
+	'services.conf 非法行(termux段数不足)：%s') printf 'services.conf invalid line (termux has too few fields): %s' "$1" ;;
 	'services.conf 非法行(无|分隔)：%s') printf 'services.conf invalid line (no | separator): %s' "$1" ;;
 	'services.conf 非法行(类型[%s])非termux/binary：%s') printf 'services.conf invalid line (type [%s] is not termux/binary): %s' "$1" "$2" ;;
 	'services.conf 非法行(名称[%s]字节=%s)：%s') printf 'services.conf invalid line (name [%s] bytes=%s): %s' "$1" "$2" "$3" ;;
@@ -252,6 +253,18 @@ ui_msg() {
 	'触发更新：%s（%s）') printf 'Trigger update: %s (%s)' "$1" "$2" ;;
 	'触发全部更新（%s）') printf 'Trigger update for all entries (%s)' "$1" ;;
 	'保存更新配置：%s') printf 'Save update entries: %s' "$1" ;;
+	# ---- 服务配置文件 ----
+	'配置文件路径不合法') printf 'Invalid config file path' ;;
+	'服务不存在') printf 'Service does not exist' ;;
+	'未配置配置文件') printf 'No config file configured' ;;
+	'基准目录不存在') printf 'Base directory does not exist' ;;
+	'目录不存在') printf 'Directory does not exist' ;;
+	'文件不存在') printf 'File does not exist' ;;
+	'不是普通文件') printf 'Not a regular file' ;;
+	'文件超过 64KB') printf 'File exceeds 64KB' ;;
+	'读取失败') printf 'Read failed' ;;
+	'写入失败') printf 'Write failed' ;;
+	'保存配置文件：%s（%s）') printf 'Save config file: %s (%s)' "$1" "$2" ;;
 	'更新配置格式错误（第 %s 行）') printf 'Invalid update entry format (line %s)' "$1" ;;
 	'关联的二进制服务不存在：%s') printf 'Linked binary service does not exist: %s' "$1" ;;
 	'不支持的操作') printf 'Unsupported operation' ;;

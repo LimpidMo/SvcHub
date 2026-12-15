@@ -406,14 +406,14 @@ wifi_sync_starts() {
 	fi
 	for name in $t_start; do
 		row=$(pick_termux "$name")
-		IFS='|' read -r _ port auto cmd endcmd <<EOF
+		IFS='|' read -r _ port auto cmd _cfg endcmd <<EOF
 $row
 EOF
 		launch_svc termux "$name" "$cmd"
 	done
 	for name in $b_start; do
 		row=$(pick_binary "$name")
-		IFS='|' read -r _ port auto cmd endcmd <<EOF
+		IFS='|' read -r _ port auto cmd _cfg endcmd <<EOF
 $row
 EOF
 		launch_svc binary "$name" "$cmd"
@@ -544,9 +544,9 @@ patrol_lock_release() {
 # 正常模式：仅 auto=start 且未运行才启动；Wi-Fi 策略兜底统一由 wifi_should_skip 判定
 # （定时停止窗已在轮首整轮跳过，此处不再重复判断）。
 patrol_start_rows() {
-	local kind=$1 rows=$2 runset=$3 allow_names=$4 name port auto cmd endcmd reason
-	# 两类行统一 5 段 name|port|auto|cmd|end_cmd，read 变量名列表一致
-	set -- name port auto cmd endcmd
+	local kind=$1 rows=$2 runset=$3 allow_names=$4 name port auto cmd cfg endcmd reason
+	# 两类行统一 6 段 name|port|auto|cmd|cfg|end_cmd，read 变量名列表一致
+	set -- name port auto cmd cfg endcmd
 	while IFS='|' read -r "$@"; do
 		[ -n "$name" ] || continue
 		if [ -n "$allow_names" ]; then

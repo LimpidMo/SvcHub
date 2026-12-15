@@ -44,7 +44,7 @@ collect_running_pairs() {
 	local kind rows name port auto cmd endcmd pid
 	for kind in termux binary; do
 		if [ "$kind" = termux ]; then rows=$TERMUX_SERVICES; else rows=$BINARY_SERVICES; fi
-		printf '%s\n' "$rows" | while IFS='|' read -r name port auto cmd endcmd; do
+		printf '%s\n' "$rows" | while IFS='|' read -r name _rest; do
 			[ -n "$name" ] || continue
 			pid=$(pidfile_alive "$RUNDIR/$name.pid") || continue
 			printf '%s %s %s\n' "$kind" "$name" "$pid"
@@ -297,8 +297,8 @@ run_end_cmd() {
 	row=$(pick_termux "$name")
 	[ -n "$row" ] || row=$(pick_binary "$name")
 	[ -n "$row" ] || return 0
-	# 取末段：heredoc read 末变量保留原始分隔符（end_cmd 可含 |）
-	IFS='|' read -r _ _ _ _ endcmd <<EOF
+	# 取末段：heredoc read 末变量保留原始分隔符（end_cmd 可含 |）；内存 6 段 name|port|auto|cmd|cfg|end_cmd
+	IFS='|' read -r _ _ _ _ _ endcmd <<EOF
 $row
 EOF
 	[ -n "$endcmd" ] || return 0
@@ -357,12 +357,12 @@ stop_removed_services() {
 stop_all() {
 	local ex=$1 name
 	[ -n "$LOAD_CFG_DONE" ] || load_services
-	printf '%s\n' "$TERMUX_SERVICES" | while IFS='|' read -r name port auto cmd endcmd; do
+	printf '%s\n' "$TERMUX_SERVICES" | while IFS='|' read -r name _rest; do
 		[ -n "$name" ] || continue
 		[ -n "$ex" ] && name_in_set "$name" "$ex" && continue
 		stop_svc "$name"
 	done
-	printf '%s\n' "$BINARY_SERVICES" | while IFS='|' read -r name port auto cmd endcmd; do
+	printf '%s\n' "$BINARY_SERVICES" | while IFS='|' read -r name _rest; do
 		[ -n "$name" ] || continue
 		[ -n "$ex" ] && name_in_set "$name" "$ex" && continue
 		stop_svc "$name"

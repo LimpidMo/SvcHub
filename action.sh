@@ -39,18 +39,29 @@ validate_name_list() {
 }
 
 # 服务行校验：合法输出空，非法输出首个非法行号（saveservices 指明行号共用）。
-# 单次 awk 完成全部校验；end_cmd 恒末段可含 |（从第 5 段重拼），故 cmd 禁 | 只约束第 4 段。
+# 单次 awk 完成全部校验；内存 6 段 name|port|auto|cmd|cfg|end_cmd，end_cmd 恒末段可含 |（从第 6 段重拼）。
 validate_rows() {
 	awk '
 	function valid_name(s) { return s ~ /^[A-Za-z0-9._-]+$/ }
+	function valid_cfg(s) {
+		if (s == "") return 1
+		if (length(s) > 1024) return 0
+		if (s ~ /^\// || s ~ /\/$/) return 0
+		if (s ~ /(^|\/)\.\.?(\/|$)/) return 0
+		if (s ~ /\/\//) return 0
+		if (s ~ /[[:cntrl:]]/) return 0
+		if (index(s, "|") > 0) return 0
+		return 1
+	}
 	BEGIN { FS = "|" }
 	{
 		if ($0 == "") next
 		r++
 		if (r > 500) { printf "%s", r; exit }
-		name = $1; port = $2; auto = $3; cmd = $4
-		endcmd = $5
-		for (i = 6; i <= NF; i++) endcmd = endcmd "|" $i
+		if (NF < 6) { printf "%s", r; exit }
+		name = $1; port = $2; auto = $3; cmd = $4; cfg = $5
+		endcmd = $6
+		for (i = 7; i <= NF; i++) endcmd = endcmd "|" $i
 		if (!valid_name(name)) { printf "%s", r; exit }
 		if (cmd == "") { printf "%s", r; exit }
 		if (auto != "start" && auto != "stop") { printf "%s", r; exit }
@@ -58,6 +69,7 @@ validate_rows() {
 		if (length(port) > 32) { printf "%s", r; exit }
 		if (index(cmd, "|") > 0) { printf "%s", r; exit }
 		if (length(cmd) > 8192) { printf "%s", r; exit }
+		if (!valid_cfg(cfg)) { printf "%s", r; exit }
 		if (length(endcmd) > 4096) { printf "%s", r; exit }
 	}
 	'
@@ -70,7 +82,7 @@ clear_log() {
 }
 
 # 行列表 -> JSON 对象数组：单个 awk 完成转义与状态注入，避免逐字段 fork。
-# $1=运行名单（经 ENVIRON 传入），行列表从 stdin 读；两类内存统一 5 段，输出结构相同。
+# $1=运行名单（经 ENVIRON 传入），行列表从 stdin 读；两类内存统一 6 段 name|port|auto|cmd|cfg|end_cmd，输出结构相同。
 # 传 $2/$3 时顺带输出 boot_id/server_dir 头部（省两次 enc_js fork），按参数个数判断。
 rows_to_json() {
 	local head=""
@@ -83,11 +95,11 @@ BEGIN {
 }
 $1 != "" {
 	st = index("\n" runset "\n", "\n" $1 "\n") > 0 ? "running" : "stopped"
-	# end_cmd 是末段，含 | 的收尾命令需从第 5 段起重拼（$5 会截断）
-	endcmd = $5
-	for (i = 6; i <= NF; i++) endcmd = endcmd "|" $i
+	# end_cmd 是末段，含 | 的收尾命令需从第 6 段起重拼（$6 会截断）
+	endcmd = $6
+	for (i = 7; i <= NF; i++) endcmd = endcmd "|" $i
 	if (n++) printf ","
-	printf "{\"name\":\"%s\",\"port\":\"%s\",\"status\":\"%s\",\"auto\":\"%s\",\"cmd\":\"%s\",\"end_cmd\":\"%s\"}", esc($1), esc($2), st, esc($3), esc($4), esc(endcmd)
+	printf "{\"name\":\"%s\",\"port\":\"%s\",\"status\":\"%s\",\"auto\":\"%s\",\"cmd\":\"%s\",\"cfg\":\"%s\",\"end_cmd\":\"%s\"}", esc($1), esc($2), st, esc($3), esc($4), esc($5), esc(endcmd)
 }
 '
 }
@@ -148,7 +160,7 @@ find_service_row() {
 }
 
 api_start_service() {
-	local type=$1 name=$2 found kind row port auto cmd endcmd
+	local type=$1 name=$2 found kind row port auto cmd cfg endcmd
 	valid_name "$name" || { json_fail '名称不合法'; exit 0; }
 	load_cfg_sh
 	case "$type" in termux|auto|binary) ;; *) json_fail '不支持的服务类型'; exit 0 ;; esac
@@ -164,7 +176,7 @@ api_start_service() {
 	IFS='|' read -r kind row <<EOF
 $found
 EOF
-	IFS='|' read -r _ port auto cmd endcmd <<EOF
+	IFS='|' read -r _ port auto cmd cfg endcmd <<EOF
 $row
 EOF
 	stop_svc "$name"
@@ -366,7 +378,7 @@ api_get_settings() {
 BEGIN { printf "{" }'"$AWK_KV_STREAM"' END { printf "}\n" }'
 }
 
-# 服务页按需读：两类服务行（前端 parseRows 不动）。
+# 服务页按需读：两类服务行（内存 6 段，前端 parseRows 带 cfg）。
 api_get_services() {
 	load_cfg_sh
 	{
@@ -376,6 +388,150 @@ api_get_services() {
 		printf '%s' "$BINARY_SERVICES" | enc_js
 		printf '"}\n'
 	}
+}
+
+# ---------- 服务配置文件浏览 / 读写 ----------
+# 只读接口错误响应（与 readlog 同风格）：{"error":"..."}
+cfg_read_fail() {
+	printf '{"error":"%s"}\n' "$(printf '%s' "$1" | json_esc)"
+}
+
+# 目录列表：$1=termux|binary $2=相对路径 base64（空=基准根目录）
+# 返回 {"path":"rel","entries":[{"name":"...","type":"dir|file"},...]}（目录在前、文件在后，含隐藏项）
+api_list_cfg() {
+	local type=$1 rel_b64=$2 rel="" dirs_json="" files_json="" entries="" p name child real esc_name
+	load_cfg_sh
+	case "$type" in
+	termux|binary) ;;
+	*) cfg_read_fail "$(ui_msg '不支持的服务类型')"; return 0 ;;
+	esac
+	if [ -n "$rel_b64" ]; then
+		case "$rel_b64" in
+		*[!A-Za-z0-9+/=]*) cfg_read_fail "$(ui_msg '配置文件路径不合法')"; return 0 ;;
+		esac
+		rel=$(printf '%s' "$rel_b64" | base64 -d 2>/dev/null) || { cfg_read_fail "$(ui_msg '配置文件路径不合法')"; return 0; }
+	fi
+	if [ -n "$rel" ]; then
+		valid_cfg_path "$rel" || { cfg_read_fail "$(ui_msg '配置文件路径不合法')"; return 0; }
+	fi
+	cfg_resolve_in_base "$type" "$rel"
+	case "$?" in
+	0) ;;
+	1) cfg_read_fail "$(ui_msg '配置文件路径不合法')"; return 0 ;;
+	2) cfg_read_fail "$(ui_msg '基准目录不存在')"; return 0 ;;
+	*) cfg_read_fail "$(ui_msg '目录不存在')"; return 0 ;;
+	esac
+	rel=$CFG_REL_PATH
+	[ -d "$CFG_REAL_PATH" ] || { cfg_read_fail "$(ui_msg '目录不存在')"; return 0; }
+	for p in "$CFG_REAL_PATH"/* "$CFG_REAL_PATH"/.[!.]* "$CFG_REAL_PATH"/..?*; do
+		[ -e "$p" ] || [ -L "$p" ] || continue
+		name=${p##*/}
+		case "$name" in *'|'*|*'
+'*) continue ;; esac
+		if [ -n "$rel" ]; then child="$rel/$name"; else child=$name; fi
+		valid_cfg_path "$child" || continue
+		if [ -L "$p" ]; then
+			real=$(cfg_realpath "$p") || continue
+			cfg_path_in_base "$CFG_BASE_REAL" "$real" || continue
+		else
+			real=$p
+		fi
+		if [ -d "$real" ]; then
+			esc_name=$(printf '%s' "$name" | enc_js)
+			[ -n "$dirs_json" ] && dirs_json="$dirs_json,"
+			dirs_json="$dirs_json{\"name\":\"$esc_name\",\"type\":\"dir\"}"
+		elif [ -f "$real" ]; then
+			esc_name=$(printf '%s' "$name" | enc_js)
+			[ -n "$files_json" ] && files_json="$files_json,"
+			files_json="$files_json{\"name\":\"$esc_name\",\"type\":\"file\"}"
+		fi
+	done
+	entries=$dirs_json
+	if [ -n "$files_json" ]; then
+		[ -n "$entries" ] && entries="$entries,"
+		entries="$entries$files_json"
+	fi
+	printf '{"path":"%s","entries":[%s]}\n' "$(printf '%s' "$rel" | enc_js)" "$entries"
+}
+
+# 读配置文件：$1=termux|binary $2=服务名；路径从服务行 cfg 取，限制在基准目录内
+api_read_cfg() {
+	local type=$1 name=$2 row cfg size
+	valid_name "$name" || { cfg_read_fail "$(ui_msg '名称不合法')"; return 0; }
+	case "$type" in
+	termux|binary) ;;
+	*) cfg_read_fail "$(ui_msg '不支持的服务类型')"; return 0 ;;
+	esac
+	load_cfg_sh
+	row=$(pick_kind_row "$type" "$name")
+	[ -n "$row" ] || { cfg_read_fail "$(ui_msg '服务不存在')"; return 0; }
+	cfg=$(row_cfg_field "$row")
+	[ -n "$cfg" ] || { cfg_read_fail "$(ui_msg '未配置配置文件')"; return 0; }
+	valid_cfg_path "$cfg" || { cfg_read_fail "$(ui_msg '配置文件路径不合法')"; return 0; }
+	cfg_resolve_in_base "$type" "$cfg"
+	case "$?" in
+	0) ;;
+	1) cfg_read_fail "$(ui_msg '配置文件路径不合法')"; return 0 ;;
+	2) cfg_read_fail "$(ui_msg '基准目录不存在')"; return 0 ;;
+	*) cfg_read_fail "$(ui_msg '文件不存在')"; return 0 ;;
+	esac
+	[ -f "$CFG_REAL_PATH" ] || { cfg_read_fail "$(ui_msg '不是普通文件')"; return 0; }
+	[ -r "$CFG_REAL_PATH" ] || { cfg_read_fail "$(ui_msg '读取失败')"; return 0; }
+	size=$(stat -c '%s' "$CFG_REAL_PATH" 2>/dev/null)
+	case "$size" in ''|*[!0-9]*) cfg_read_fail "$(ui_msg '读取失败')"; return 0 ;; esac
+	[ "$size" -le "$CFG_FILE_MAX" ] || { cfg_read_fail "$(ui_msg '文件超过 64KB')"; return 0; }
+	printf '{"cfg":"%s","content":"' "$(printf '%s' "$cfg" | enc_js)"
+	base64 < "$CFG_REAL_PATH" | tr -d '\n'
+	printf '"}\n'
+}
+
+# 写配置文件：$1=termux|binary $2=服务名；stdin 读 content=<base64>，同目录临时文件原子替换并保留属主/权限
+api_save_cfg() {
+	local type=$1 name=$2 row cfg rc line b64 size dir tmp uid gid mode newsize running=false
+	valid_name "$name" || { json_fail '名称不合法'; return 0; }
+	case "$type" in
+	termux|binary) ;;
+	*) json_fail '不支持的服务类型'; return 0 ;;
+	esac
+	load_cfg_sh
+	row=$(pick_kind_row "$type" "$name")
+	[ -n "$row" ] || { json_fail '服务不存在'; return 0; }
+	cfg=$(row_cfg_field "$row")
+	[ -n "$cfg" ] || { json_fail '未配置配置文件'; return 0; }
+	valid_cfg_path "$cfg" || { json_fail '配置文件路径不合法'; return 0; }
+	cfg_resolve_in_base "$type" "$cfg"; rc=$?
+	case "$rc" in
+	0) ;;
+	1) json_fail '配置文件路径不合法'; return 0 ;;
+	2) json_fail '基准目录不存在'; return 0 ;;
+	*) json_fail '文件不存在'; return 0 ;;
+	esac
+	[ -f "$CFG_REAL_PATH" ] || { json_fail '不是普通文件'; return 0; }
+	size=$(stat -c '%s' "$CFG_REAL_PATH" 2>/dev/null)
+	case "$size" in ''|*[!0-9]*) json_fail '读取失败'; return 0 ;; esac
+	[ "$size" -le "$CFG_FILE_MAX" ] || { json_fail '文件超过 64KB'; return 0; }
+	IFS= read -r line || [ -n "$line" ] || { json_fail '配置内容为空'; return 0; }
+	case "$line" in content=*) b64=${line#content=} ;; *) json_fail '配置编码错误'; return 0 ;; esac
+	case "$b64" in *[!A-Za-z0-9+/=]*) json_fail '配置编码错误'; return 0 ;; esac
+	[ "${#b64}" -le "$CFG_B64_MAX" ] || { json_fail '文件超过 64KB'; return 0; }
+	dir=$(dirname "$CFG_REAL_PATH")
+	tmp="$dir/.svchub_cfg.$$"
+	printf '%s' "$b64" | base64 -d > "$tmp" 2>/dev/null || { rm -f "$tmp"; json_fail '写入失败'; return 0; }
+	newsize=$(stat -c '%s' "$tmp" 2>/dev/null)
+	case "$newsize" in ''|*[!0-9]*) rm -f "$tmp"; json_fail '写入失败'; return 0 ;; esac
+	if [ "$newsize" -gt "$CFG_FILE_MAX" ]; then
+		rm -f "$tmp"
+		json_fail '文件超过 64KB'
+		return 0
+	fi
+	mode=$(stat -c '%a' "$CFG_REAL_PATH" 2>/dev/null)
+	uid=$(stat -c '%u' "$CFG_REAL_PATH" 2>/dev/null)
+	gid=$(stat -c '%g' "$CFG_REAL_PATH" 2>/dev/null)
+	[ -n "$mode" ] && chmod "$mode" "$tmp" 2>/dev/null || true
+	[ -n "$uid" ] && [ -n "$gid" ] && chown "$uid:$gid" "$tmp" 2>/dev/null || true
+	mv -f "$tmp" "$CFG_REAL_PATH" 2>/dev/null || { rm -f "$tmp"; json_fail '写入失败'; return 0; }
+	svc_running "$name" && running=true
+	printf '{"success":true,"running":%s}\n' "$running"
 }
 
 
@@ -787,6 +943,15 @@ savesettings)
 	;;
 saveservices)
 	api_save_services
+	;;
+cfgls)
+	api_list_cfg "$2" "$3"
+	;;
+cfgread)
+	api_read_cfg "$2" "$3"
+	;;
+cfgsave)
+	api_save_cfg "$2" "$3"
 	;;
 webuistart)
 	api_webui_enable
