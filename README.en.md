@@ -1,10 +1,12 @@
 <div align="center">
-<img src="docs/public/images/icon.png" width="150"alt="Icon"/>
+<img src="docs/public/images/icon.png" width="150" alt="Icon"/>
 <h1>SvcHub</h1>
-  <a href="./README.md">中文</a> | English
-
+  
   <p>
-    <b>A Termux/binary service start and keeplive and update management module, support a variety of start and stop policies, WebUI aggregation management</b>
+    <b>Turn your phone into a small "NAS": run services on a bare kernel without containers — boot start, keep-alive and updates in one place</b>
+  </p>
+  <p>
+    <b>Built to aggregate and manage services, so you don't need a separate module for each. If you find it useful, please give the repo a Star ⭐~</b>
   </p>
 
   <p>
@@ -29,11 +31,9 @@
       <img src="https://img.shields.io/github/stars/LimpidMo/SvcHub?style=social&label=Stars" alt="GitHub stars" />
     </a>
   </p>
+  <a href="./README.md">中文</a> | English
   <p>
-    Online docs: <a href="https://limpidmo.github.io/SvcHub">limpidmo.github.io/SvcHub<a>
-  </p>
-  <p>
-    <b>Built to aggregate and manage services, so you don't need a separate module for each. If you find it useful, please give the repo a Star ⭐~</b>
+    Online docs: <a href="https://limpidmo.github.io/SvcHub">limpidmo.github.io/SvcHub</a>
   </p>
 </div>
 
@@ -42,9 +42,9 @@
 
 | Service Status | Service Config | Settings |
 |---------|---------|---------|
-| ![Service status](docs/public/images/01-status.png) | ![Service config](docs/public/images/02-config.png ) |![Settings](docs/public/images/03-settings.png)|
-| Start/Stop Strategy | Binary Update | Config Edit |
-| ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png ) |![Edit](docs/public/images/06-config_edit.png)|
+| ![Service status](docs/public/images/01-status.png) | ![Service config](docs/public/images/02-config.png) | ![Settings](docs/public/images/03-settings.png) |
+| Start/Stop Strategy | Binary Update | File Edit |
+| ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png) | ![Config Edit](docs/public/images/06-config_edit.png) |
 </div>
 
 ## Core Features
@@ -55,7 +55,8 @@
 - **Patrol keep-alive**: patrols every 60 seconds by default (configurable 10~86400 seconds), automatically revives services tagged `start`, and rotates logs automatically
 - **Update service**: binary updates from GitHub repositories, version checks every hour/day/week, optional automatic updates, automatic rollback if replacement fails
 
->Tips: This module does not open the wake-up lock by default. If you need to reduce the impact of lock screen Doze or CPU sleep on the inspection and update check, you can open the wake-up lock in the "Basic Settings"
+> [!TIP]
+> Wake lock is off by default. To reduce the impact of Doze or CPU sleep on patrols and update checks, enable it in "Basic Settings".
 
 ## Getting Started
 
@@ -63,8 +64,10 @@
 2. In your root manager → Modules → Install from local storage, flash the ZIP; volume keys offer an optional DNS resolve mount (skipped by default)
 3. Reboot after installation; existing configuration is preserved on upgrade
 4. In KernelSU or APatch manager → Modules → open SvcHub → enter the WebUI
+5. Add services, edit configuration and start them
 
-> Magisk users have no manager WebUI access. The default setting for the first installation is to enable external access; accessing via the browser, go to `http://127.0.0.1:5555`, with the default password `admin`. A mandatory password change is required upon the first login. KernelSU/APatch default-disable external access. After changing the password, it is enabled within the manager.
+> [!NOTE]
+> Magisk users have no manager WebUI access. External access is enabled by default on first install: open `http://127.0.0.1:5555` in a browser, default password `admin`, and the first login forces a password change. KernelSU / APatch disable external access by default; enable it in the manager after changing the password.
 
 ## Documentation
 

@@ -1,12 +1,14 @@
 
 
 <div align="center">
-<img src="docs/public/images/icon.png" width="150"alt="Icon"/>
+<img src="docs/public/images/icon.png" width="150" alt="Icon"/>
 <h1>SvcHub</h1>
-  中文 | <a href="./README.en.md">English</a> 
   
   <p>
-    <b>一个 Termux / 二进制服务启动、保活和更新的管理模块，支持多种启停策略，WebUI 聚合管理</b>
+    <b>把手机变成小 “NAS” ，无容器裸核运行服务，开机自启、保活、更新一站式搞定</b>
+  </p>
+  <p>
+    <b>初衷就是为了聚合运行一些服务，省得一个服务装一个模块，统一管理服务。若你觉得好用，欢迎给仓库来个 Star ⭐~</b>
   </p>
 
   <p>
@@ -32,11 +34,9 @@
       <img src="https://img.shields.io/github/stars/LimpidMo/SvcHub?style=social&label=Stars" alt="GitHub stars" />
     </a>
   </p>
+     中文 | <a href="./README.en.md">English</a> 
   <p>
-    在线文档：<a href="https://limpidmo.github.io/SvcHub">limpidmo.github.io/SvcHub<a>
-  </p>
-  <p>
-    <b>初衷就是为了聚合运行一些服务，省得一个服务装一个模块，统一管理服务。若你觉得好用，欢迎给仓库来个 Star ⭐~</b>
+    在线文档：<a href="https://limpidmo.github.io/SvcHub">limpidmo.github.io/SvcHub</a>
   </p>
 </div>
 
@@ -45,9 +45,9 @@
 
 | 服务状态 | 服务配置 | 功能设置|
 |---------|---------|---------|
-| ![服务状态](docs/public/images/01-status.png) | ![服务配置](docs/public/images/02-config.png ) |![功能设置](docs/public/images/03-settings.png)|
-| 启停策略 | 二进制更新 | 配置编辑|
-| ![启停策略](docs/public/images/04-start_stop.png) | ![二进制更新](docs/public/images/05-update.png ) |![文件编辑](docs/public/images/06-config_edit.png)|
+| ![服务状态](docs/public/images/01-status.png) | ![服务配置](docs/public/images/02-config.png) | ![功能设置](docs/public/images/03-settings.png) |
+| 启停策略 | 二进制更新 | 配置编辑 |
+| ![启停策略](docs/public/images/04-start_stop.png) | ![二进制更新](docs/public/images/05-update.png) | ![配置编辑](docs/public/images/06-config_edit.png) |
 </div>
 
 ## 核心功能
@@ -58,7 +58,8 @@
 - **巡检保活**：默认 60 秒巡检一次（可配置 10~86400 秒），自动拉起带 `start` 标签的服务，日志自动轮转
 - **更新服务**：支持来源于 GitHub 仓库的二进制文件更新，可按每小时/天/周检查版本，可开启自动更新，替换失败自动回滚
 
->注：本模块默认不开启唤醒锁，如需减少锁屏 Doze 或 CPU 休眠的对巡检、更新检查等的影响，可在「基本设置」开启唤醒锁
+> [!TIP]
+> 本模块默认不开启唤醒锁，如需减少锁屏 Doze 或 CPU 休眠的对巡检、更新检查等的影响，可在「基本设置」开启唤醒锁
 
 ## 快速开始
 
@@ -68,7 +69,9 @@
 4. 在 KernelSU 或 APatch 等管理器 → 模块 → 点击打开 SvcHub → 进入 WebUI
 5. 添加服务项，编辑配置并启动
 
-> Magisk 用户无管理器 WebUI 入口，首次安装默认开启外部访问；浏览器访问 `http://127.0.0.1:5555`，默认密码 `admin`，首次登录强制修改。KernelSU / APatch 默认关闭外部访问，改密后在管理器内开启
+> [!NOTE]
+> 对于 Magisk 用户无管理器 WebUI 入口，首次安装默认开启外部访问；浏览器访问 `http://127.0.0.1:5555`，默认密码 `admin`，首次登录强制修改。
+
 
 ## 项目文档
 
