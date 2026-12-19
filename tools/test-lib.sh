@@ -3,7 +3,8 @@
 # 用法：sh tools/test-lib.sh
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/svchub-lib.XXXXXX") || exit 1
+# MSYS 下 TMPDIR 常为空而 TMP 是 Windows 路径
+TMP=$(mktemp -d "${TMPDIR:-${TMP:-/tmp}}/svchub-lib.XXXXXX") || exit 1
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 mkdir -p "$TMP/config" "$TMP/files/home" "$TMP/files/usr"

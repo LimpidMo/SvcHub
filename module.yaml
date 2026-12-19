@@ -2,6 +2,7 @@ schemaVersion: 1
 id: SvcHub               
 name: SvcHub
 summary: Termux and binary service launcher with boot auto-start, keep-alive, start/stop strategies, binary updates, and a unified WebUI.
+description: README.md
 license: GPL-3.0-only
 homepage: https://limpidmo.github.io/SvcHub
 support: https://github.com/LimpidMo/SvcHub/issues
