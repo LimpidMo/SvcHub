@@ -5,15 +5,17 @@
 :::
 
 ## 通用约定
-
-- 服务命令默认在工作目录 `/data/media/0/Server`，即外部存储目录 `/storage/emulated/0/Server`下运行，建议用相对路径 `cd` 到服务目录，避免依赖具体绝对路径。
-- 手动下载文件后自行解压放在`/storage/emulated/0/Server/xxx`对应文件夹后放入，`xxx`为自己所创建文件夹,一般创建与服务名称同名即可。可手动在文件管理器中`/data/media/0/Server/xxx`下修改二进制文件权限为可执行权限 `755`,则可去掉服务命令中的`chmod +x ./二进制文件`命令
-- `--port` 或 `--data`等命令并非对所有服务均有效，具体查看相关项目文档
-- **端口字段仅用于标识** ，实际监听以服务自身配置为准；并非所有端口均为服务的 Web 页
-- **部分服务配置可能会随版本更新而改变，配置因此可能会有时效性、兼容性问题，以实际情况为准，本篇仅作参考**
-- 部分服务需要 DNS 解析，安装 SvcHub 时按需开启，若需 SSL 证书可使用 Termux 的CA证书 `pkg update && pkg install ca-certificates -y`，服务命令前加`export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem`，或自行获取可信的证书
-- 下载文件前往对应仓库的 Release 中下载
-- 若觉得服务好用也可以为他们仓库点点 Star ⭐， 助力更新发版
+- **配置相关**
+    - 配置导入入口：WebUI -> 服务配置 -> 添加服务 -> 底部导入按钮 -> 粘贴并
+    - 服务命令默认在工作目录 `/data/media/0/Server` 运行，即外部存储目录 `/storage/emulated/0/Server`。使用相对路径 `cd` 进入服务目录，不依赖绝对路径。
+    - 手动下载后把文件解压到 `/storage/emulated/0/Server/xxx`，`xxx` 是你创建的文件夹，通常与服务同名。可在文件管理器中把 `/data/media/0/Server/xxx` 下的二进制文件权限改为 `755`，这样服务命令里就可以去掉 `chmod +x ./二进制文件`。
+    - `--port`、`--data` 等参数并非对所有服务有效。具体查看对应项目文档。
+    - 端口字段仅用于标识。实际监听端口由服务自身配置决定，并非所有端口都是 Web 页。
+- **补充说明**
+    - 部分服务需要 DNS 解析，安装 SvcHub 时按需挂载开启。若需 SSL 证书，可安装 Termux 的 CA 证书：`pkg update && pkg install ca-certificates -y`，并在服务命令前加 `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem`。也可自行获取可信证书。
+    - 部分服务配置可能会随版本更新而改变，配置因此可能会有时效性、兼容性问题，以对应项目实际情况为准，本文为基础配置仅作参考。
+- 下载文件前往对应仓库的 Releases 中下载
+- 若觉得服务好用，可以为对应仓库点 Star，支持作者继续发版
 
 ## Memos 备忘录
 
@@ -57,7 +59,7 @@ export MAGPIE_BUN="$PWD/bun"
 
 ## WorkBuddy2API 网关面板
 
-- **介绍**：把腾讯 CodeBuddy 账号包装为 OpenAI 兼容 API 的多账号网关，自带 Web 管理面板
+- **介绍**：把 WorkBuddy 账号提供的 AI 服务包装为 OpenAI 兼容 API 的多账号网关，自带 Web 管理面板
 - **下载**：[linguo2625469/workbuddy2api-panel 已停更](https://github.com/linguo2625469/workbuddy2api-panel) 或使用其Fork下游[misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel)，下载最新 `wb2api-panel-X.X.X-linux-arm64.tar.gz`（内含 `wb2api` 二进制与 `config.example.json`）
 - **名称**：`wb2api`
 - **端口**：`7863`
@@ -544,6 +546,24 @@ chmod +x ./aria2-next
 
 ::: warning
 **注意**：示例密钥**必须**改成自己的强密钥，不要直接照抄。RPC 默认仅监听本机，需要局域网访问时加 `--rpc-listen-all=true`，公网暴露务必配合强密钥。任务状态保存在 `--state-dir` 指定的目录，换目录会丢失未完成任务；下载目录 `--dir` 与状态目录建议固定，避免重启后任务失联。
+:::
+
+## OpenTodo 任务管理
+
+- **介绍**：开源、本地优先的任务管理服务端，单 Go 二进制内置 Web 应用，数据存于单个 SQLite 文件，空闲内存约 20 MB
+- **下载**：[OpenTodoApp/OpenTodo](https://github.com/OpenTodoApp/OpenTodo) 的 Releases，下载 `opentodo-linux-arm64`（单文件，无需解压）
+- **名称**：`opentodo`
+- **端口**：`8080`
+- **服务命令**：
+
+```shell
+cd opentodo
+chmod +x ./opentodo-linux-arm64
+./opentodo-linux-arm64
+```
+
+::: warning
+**注意**：首次访问 `http://127.0.0.1:8080` 会创建账号，公网部署请立即完成初始化或设置 `OPENTODO_SETUP_CODE=required`。数据保存在当前目录的 `data/`，换目录会丢失任务。
 :::
 
 ## 敬请期待

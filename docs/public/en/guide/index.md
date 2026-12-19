@@ -1,8 +1,8 @@
 # Introduction
 
-SvcHub is a universal Root module for KernelSU / Magisk / APatch that manages **boot-start and keep-alive for two types of services** (Termux services + binary services) with an aggregated WebUI.
+SvcHub is a root module for KernelSU, Magisk and APatch. It starts and keeps alive Termux and binary services on boot, and manages them in one WebUI.
 
-The original motivation: run services on a bare kernel and manage them in one place, instead of installing one module per service.
+The goal is to run services on a bare kernel and manage them in one place. You do not need one module per service.
 
 ## Two Service Types
 
@@ -31,7 +31,7 @@ Note: Starting a service inside Termux does not start the Termux background app;
 3. Reboot after installation; existing configuration is preserved on upgrade
 4. In KernelSU or APatch manager → Modules → open SvcHub → enter the WebUI; swipe to browse pages
 
-> Magisk users have no in-manager WebUI entry. External access is on by default on fresh installs; visit `http://127.0.0.1:5555` with default password `admin` — the first login forces a change. KernelSU / APatch start with web access off; change the password in the manager to enable it.
+> Magisk users have no in-manager WebUI entry. A fresh install enables external access by default. Visit `http://127.0.0.1:5555` with the default password `admin`. The first login forces a change. KernelSU and APatch start with web access off. Change the password in the manager to enable it.
 
 Configuration guides for each service type: [Termux Service](/en/guide/termux) and [Binary Service](/en/guide/binary). See [Service Examples](/en/guide/examples) for complete configurations.
 

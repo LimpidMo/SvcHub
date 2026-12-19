@@ -4,15 +4,19 @@ Termux 服务以 Termux 用户身份运行（可对单个服务开启「root 运
 
 ## 通用约定
 
-- **安装命令在 Termux 终端手动执行**：受 SELinux 策略与网络组权限隔离限制，跨环境调用易导致无网络，或可后台打开 Termux，在 SvcHub 执行命令 
-- **服务命令**：
-    - 服务命令默认在 home 下运行，建议用相对路径 `cd` 到服务目录，避免依赖具体绝对路径。
-    - 本配置页参考多为创建服务配置文件夹，防止服务配置文件散乱在Termux的home目录下，亦可自行去掉如`mkdir -p openlist && cd openlist`，即可填在 termux 内启动时相同命令
-- **端口字段**：仅用于标识，实际监听以服务自身配置为准；并非所有端口均为服务的Web页。
-- **端口冲突自查**：`ss -ltnp | grep <端口>`。
+- **配置相关**
+
+  - **在 Termux 终端手动执行安装命令**：由于SELinux 策略与网络组权限隔离可能导致无后台调用执行时无网络。也可后台打开 Termux，在 SvcHub 中执行命令。
+  - **服务命令**：
+
+    - 服务命令默认在 home 目录运行。使用相对路径 `cd` 进入服务目录，不依赖绝对路径。
+    - 示例会为服务创建独立文件夹，避免配置文件散落在 Termux home 目录。也可以去掉 `mkdir -p openlist && cd openlist`，直接填在 Termux 内启动时使用的命令。
+  - **端口字段**：仅用于标识。实际监听端口由服务自身配置决定，并非所有端口都是 Web 页。
+  - **root 开关**： 默认关闭，若服务运行出现无法监听端口（非冲突）、无法访问文件或需高级权限时可开启。
 - **服务更新**：
-    - 更新所有：`pkg update && pkg upgrade -y`，其中 -y 为自动确认
-    - 更新一个或多个：`pkg update && pkg install 服务包1 服务包2`
+
+  - 更新所有：`pkg update && pkg upgrade -y`，其中 -y 为自动确认
+  - 更新一个或多个：`pkg update && pkg install 服务包1 服务包2`
 
 ## OpenList 网盘服务
 
@@ -59,12 +63,13 @@ aria2c --enable-rpc --rpc-listen-port=6800 --rpc-secret=请替换为你自己的
 ```shell
 cloudflared tunnel run --protocol http2 --token <你的TUNNEL_TOKEN>
 ```
+
 或使用token文件启动，在 cloudflared 文件夹加中创建文本文件token.txt，并填入你的token
+
 ```shell
 mkdir -p cloudflared && cd cloudflared
 cloudflared tunnel run --protocol http2 --token-file ./token.txt
 ```
-
 
 ::: warning
 **注意**：`<你的TUNNEL_TOKEN>` 在 Cloudflare Zero Trust → Networks → Tunnels 中创建隧道后获取，需先在该隧道里配置好 Public Hostname 指向 `http://localhost:5244`（或对应服务端口）。`--protocol http2` 在长连接更稳定或默认auto。若只是临时测试，可用快速隧道：
@@ -114,10 +119,10 @@ sing-box run -c config.json
 
 - **介绍**：高级订阅管理工具，支持多来源订阅的合并、过滤、去重、排序与格式转换（Clash / Surge / Loon 等），自带 Web 管理界面，数据本地保存。
 - **安装**：Termux 中运行以下下安装命令
-    - 创建文件夹：`mkdir -p sub-store`
-    - 下载工具和环境：`pkg update && pkg install wget nodejs -y`
-    - 前端（可选）：`wget https://github.com/sub-store-org/Sub-Store-Front-End/releases/latest/download/dist.zip && unzip dist.zip && rm dist.zip && mv dist frontend`
-    - 后端：`wget https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store.bundle.js`
+  - 创建文件夹：`mkdir -p sub-store`
+  - 下载工具和环境：`pkg update && pkg install wget nodejs -y`
+  - 前端（可选）：`wget https://github.com/sub-store-org/Sub-Store-Front-End/releases/latest/download/dist.zip && unzip dist.zip && rm dist.zip && mv dist frontend`
+  - 后端：`wget https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store.bundle.js`
 - **名称**：`sub-store`
 - **端口**：`3001`（Web 前端；后端 API 默认 3000，开启合并端口后只暴露一个端口）
 - **服务命令**：
@@ -138,7 +143,8 @@ export SUB_STORE_FRONTEND_BACKEND_PATH="/"
 cd sub-store
 node sub-store.bundle.js
 ```
->打开前端界面后在后端连接配置弹窗中填入后端地址：`http://127.0.0.1:3000`，即可开始使用
+
+> 打开前端界面后在后端连接配置弹窗中填入后端地址：`http://127.0.0.1:3000`，即可开始使用
 
 ## MariaDB 数据库
 
@@ -174,5 +180,20 @@ redis-server --port 6379 --bind 127.0.0.1 --appendonly yes
 **注意**：示例仅监听本机且未设密码，局域网或公网使用前必须加 `--requirepass <强密码>`，并把 `--bind` 改为实际地址，同时考虑改端口或加防火墙。持久化数据保存在当前 `redis/` 目录，换目录会丢失数据。
 :::
 
+## Dropbear SSH 服务
+
+- **介绍**：轻量级 SSH 服务端，占用内存小，适合在手机上远程登录 Termux。
+- **安装**：`pkg update && pkg install dropbear`
+- **名称**：`dropbear`
+- **端口**：`8022`
+- **服务命令**：
+
+```shell
+dropbear -F -p 8022
+```
+
+::: warning
+**注意**：首次使用前在 Termux 终端执行 `passwd` 设置登录密码，并打开「以 root 运行」开关。Dropbear 默认允许密码登录，若只允许公钥登录，给命令加 `-s`。局域网访问执行 `ssh -p 8022 <用户名>@<手机IP>`，用户名用 `whoami` 查看，或以 root 用户登录。公网暴露前务必设置强密码或改用公钥登录，并限制来源。
+:::
 
 ## 敬请期待

@@ -1,24 +1,27 @@
 # Binary Service
 
 ::: danger Disclaimer
-Most binary service files on this page come from GitHub repositories or other trusted sources. The configurations are for learning reference only — evaluate the safety of the files and configurations yourself before use, and you are responsible for your own configuration and results.
+Most binary service files on this page come from GitHub repositories or other trusted sources. These configurations are reference material. Check the safety of the files and configurations before use. You are responsible for the results.
 :::
 
 ## General conventions
 
-- Service commands run by default in the working directory `/data/media/0/Server`, i.e. the external storage folder `/storage/emulated/0/Server`; prefer `cd` with a relative path into the service folder instead of hardcoded absolute paths.
-- After downloading, extract the files into the matching folder under `/storage/emulated/0/Server/xxx`, where `xxx` is a folder you create — usually named after the service. You can set the binary's permission to executable `755` in a file manager under `/data/media/0/Server/xxx`; if you do, the `chmod +x ./binary` line can be dropped from the service command.
-- Flags like `--port` or `--data` do not work for every service — check the project's own documentation.
-- **The port field is only a label** — the actual listening port is decided by the service's own configuration; not every port serves a web page.
-- **Service configurations may change between versions; the examples here can therefore age or become incompatible — trust the live project and treat this page as reference only.**
-- Some services need DNS resolution; enable it during SvcHub installation as needed. For SSL certificates you can use Termux's CA bundle: `pkg update && pkg install ca-certificates -y`, then prepend `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem` to the service command, or obtain a trusted certificate yourself.
+- **Configuration**
+  - Import path: WebUI, then Service Config, then Add Service, then the Import button at the bottom, then paste the config.
+  - Service commands run in the working directory `/data/media/0/Server`, which is the external storage folder `/storage/emulated/0/Server`. Use a relative `cd` path into the service folder. Do not rely on absolute paths.
+  - After downloading, extract the files into `/storage/emulated/0/Server/xxx`. Create `xxx` yourself, usually with the service name. You can set the binary's permission to `755` in a file manager under `/data/media/0/Server/xxx`. If you do, drop `chmod +x ./binary` from the service command.
+  - Flags like `--port` or `--data` do not work for every service. Check the project's own documentation.
+  - The port field is only a label. The service's own configuration decides the listening port. Not every port serves a web page.
+- **Additional notes**
+  - Some services need DNS resolution. Mount the DNS resolver config during SvcHub installation as needed. For SSL certificates, install Termux's CA bundle with `pkg update && pkg install ca-certificates -y` and prepend `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem` to the service command. You can also obtain a trusted certificate yourself.
+  - Service configurations change between versions, so these examples can become outdated or incompatible. Trust the live project documentation. This page covers basic configurations only.
 - Download files from the corresponding repository's Releases.
-- If you find a service useful, consider giving its repository a Star ⭐ to support its releases.
+- If you find a service useful, star its repository to support its releases.
 
 ## Memos notes app
 
 - **About**: an open-source, lightweight, self-hostable notes / memo tool
-- **Download**: [usememos/memos](https://github.com/usememos/memos) — get the latest `memos_xxx_linux_arm64.tar.gz`
+- **Download**: [usememos/memos](https://github.com/usememos/memos). Get the latest `memos_xxx_linux_arm64.tar.gz`.
 - **Name**: `memos`
 - **Port**: `5230`
 - **Service command**:
@@ -33,7 +36,7 @@ chmod +x ./memos
 ## Magpie local AI gateway
 
 - **About**: a local AI gateway for centrally managing and seamlessly switching the underlying models of various AI agents, with plugin and auto check-in support.
-- **Download**: [yetone/magpie](https://github.com/yetone/magpie) — get the latest `magpie-cli-android-arm64`; no extraction needed
+- **Download**: [yetone/magpie](https://github.com/yetone/magpie). Get the latest `magpie-cli-android-arm64`. No extraction needed.
   - If you need the plugin service, which requires bun, download the latest `bun-linux-aarch64.zip` from [oven-sh/bun](https://github.com/oven-sh/bun) and put the extracted `bun` in the same folder as magpie
 - **Name**: `magpie`
 - **Port**: `3430`
@@ -57,8 +60,8 @@ export MAGPIE_BUN="$PWD/bun"
 
 ## WorkBuddy2API account gateway
 
-- **About**: wraps Tencent CodeBuddy accounts into an OpenAI-compatible multi-account API gateway, with a built-in web panel
-- **Download**: [linguo2625469/workbuddy2api-panel (no longer maintained)](https://github.com/linguo2625469/workbuddy2api-panel) or its downstream fork [misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel) — get the latest `wb2api-panel-X.X.X-linux-arm64.tar.gz` (contains the `wb2api` binary and `config.example.json`)
+- **About**: wraps the AI service behind WorkBuddy accounts into an OpenAI-compatible multi-account API gateway, with a built-in web panel
+- **Download**: [linguo2625469/workbuddy2api-panel (no longer maintained)](https://github.com/linguo2625469/workbuddy2api-panel) or its downstream fork [misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel). Get the latest `wb2api-panel-X.X.X-linux-arm64.tar.gz`, which contains the `wb2api` binary and `config.example.json`.
 - **Name**: `wb2api`
 - **Port**: `7863`
 - **Service command**:
@@ -72,13 +75,13 @@ chmod +x ./wb2api
 ```
 
 ::: warning
-**Note**: WorkBuddy2API is a reverse proxy for an unofficial client — the account may be risk-controlled or banned!!! Evaluate the risk yourself before use. The first launch generates `config.json` in the same folder (with a random `api_key`, also shown in the log). The service needs DNS: choose to mount the DNS resolver config during SvcHub installation.
+**Note**: WorkBuddy2API is a reverse proxy for an unofficial client. The account may be risk-controlled or banned. Evaluate the risk before use. The first launch generates `config.json` in the same folder with a random `api_key`, also shown in the log. The service needs DNS. Choose to mount the DNS resolver config during SvcHub installation.
 :::
 
 ## Mihomo proxy core
 
 - **About**: the Clash Meta core with multi-protocol proxying and rule-based routing, driven by config files
-- **Download**: [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo) — get the latest `mihomo-android-arm64-v8-vX.X.X.gz` (gzip-compressed; extract and rename to `mihomo`; `mihomo-linux-arm64-vX.X.X.gz` also works)
+- **Download**: [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo). Get the latest `mihomo-android-arm64-v8-vX.X.X.gz`, extract it and rename the file to `mihomo`. `mihomo-linux-arm64-vX.X.X.gz` also works.
 - **Name**: `mihomo`
 - **Port**: `9090` (external controller; the proxy port follows `mixed-port` in `config.yaml`)
 - **Service command**:
@@ -95,8 +98,8 @@ chmod +x ./mihomo
 ## Stash personal media library
 
 - **About**: a local media content management server with thumbnail generation, video preview, organization, tagging and metadata scraping
-- **Download**: [stashapp/stash](https://github.com/stashapp/stash) — get the latest `stash-linux-arm64v8` (raw binary without suffix, about 87 MB, no extraction needed)
-  - [ffbinaries/ffbinaries-prebuilt](https://github.com/ffbinaries/ffbinaries-prebuilt) — download `ffmpeg-6.1-linux-arm-64.zip` and `ffprobe-6.1-linux-arm-64.zip`, extract them into the stash folder
+- **Download**: [stashapp/stash](https://github.com/stashapp/stash). Get the latest `stash-linux-arm64v8`, a raw binary of about 87 MB. No extraction needed.
+  - [ffbinaries/ffbinaries-prebuilt](https://github.com/ffbinaries/ffbinaries-prebuilt). Download `ffmpeg-6.1-linux-arm-64.zip` and `ffprobe-6.1-linux-arm-64.zip`, then extract them into the stash folder.
 - **Name**: `stash`
 - **Port**: `9999`
 - **Service command**:
@@ -113,7 +116,7 @@ chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
 ## Fast Note Sync sync server
 
 - **About**: the self-hosted server for the Obsidian multi-device realtime sync plugin Fast Note Sync, with history, backups and REST/MCP APIs
-- **Download**: [haierkeys/fast-note-sync-service](https://github.com/haierkeys/fast-note-sync-service) (a separate server repository; on the Obsidian side install the `fast-note-sync-vX.X.X.zip` plugin from [haierkeys/obsidian-fast-note-sync](https://github.com/haierkeys/obsidian-fast-note-sync), also available in the plugin marketplace) — get the latest `fast-note-sync-service-vX.X.X-linux-arm64.tar.gz`
+- **Download**: [haierkeys/fast-note-sync-service](https://github.com/haierkeys/fast-note-sync-service) (a separate server repository; on the Obsidian side install the `fast-note-sync-vX.X.X.zip` plugin from [haierkeys/obsidian-fast-note-sync](https://github.com/haierkeys/obsidian-fast-note-sync), also available in the plugin marketplace). Get the latest `fast-note-sync-service-vX.X.X-linux-arm64.tar.gz`.
 - **Name**: `fast-note-sync-service`
 - **Port**: `9000`
 - **Service command**:
@@ -127,7 +130,7 @@ chmod +x ./fast-note-sync-service
 ## EasyTier mesh network
 
 - **About**: a decentralized mesh VPN core with P2P hole punching, multi-protocol and public relay node support
-- **Download**: [EasyTier/EasyTier](https://github.com/EasyTier/EasyTier) — get the latest `easytier-linux-aarch64-vX.X.X.zip` (contains the `easytier-core` core and the `easytier-cli` admin tool)
+- **Download**: [EasyTier/EasyTier](https://github.com/EasyTier/EasyTier). Get the latest `easytier-linux-aarch64-vX.X.X.zip`. It contains the `easytier-core` core and the `easytier-cli` admin tool.
 - **Name**: `easytier`
 - **Port**: `11010` (TCP/UDP listener, no web page; the port is only a label and can be left empty)
 - **Service command**:
@@ -149,7 +152,7 @@ sh easytier-core.sh clear
 
 If the remote device enables subnet proxy, fill the `EXTRA_ROUTES` field in the script.
 
-::: details Put easytier-core.sh in the same folder — click to view the full script
+::: details Put easytier-core.sh in the same folder. Click to view the full script.
 
 ```shell
 #!/system/bin/sh
@@ -448,8 +451,8 @@ esac
 
 ## Syncthing file sync
 
-- **About**: open-source multi-device realtime file sync with P2P direct connections and no public IP required, with a built-in web UI (a Termux version is also available — see [Termux Service](/en/guide/termux))
-- **Download**: [syncthing/syncthing](https://github.com/syncthing/syncthing) — get the latest `syncthing-linux-arm64-vX.X.X.tar.gz`
+- **About**: open-source multi-device file sync over P2P with no public IP and a built-in web UI. A Termux version is also available in [Termux Service](/en/guide/termux).
+- **Download**: [syncthing/syncthing](https://github.com/syncthing/syncthing). Get the latest `syncthing-linux-arm64-vX.X.X.tar.gz`.
 - **Name**: `syncthing`
 - **Port**: `8384` (web management UI)
 - **Service command**:
@@ -462,8 +465,8 @@ chmod +x ./syncthing
 
 ## OpenList file listing service
 
-- **About**: a fork of AList that aggregates multiple cloud drives and local storage into one unified file listing service (a Termux version is also available — see [Termux Service](/en/guide/termux))
-- **Download**: [OpenListTeam/OpenList](https://github.com/OpenListTeam/OpenList) — get the latest `openlist-android-arm64.tar.gz` (Android-specific build; extract to get `openlist`)
+- **About**: a fork of AList that aggregates cloud drives and local storage into one file listing service. A Termux version is also available in [Termux Service](/en/guide/termux).
+- **Download**: [OpenListTeam/OpenList](https://github.com/OpenListTeam/OpenList). Get the latest `openlist-android-arm64.tar.gz`, an Android build. Extract it to get `openlist`.
 - **Name**: `openlist`
 - **Port**: `5244`
 - **Service command**:
@@ -476,8 +479,8 @@ chmod +x ./openlist
 
 ## Daidai Panel scheduled-task panel
 
-- **About**: Daidai Panel — a lightweight scheduled-task panel built on Go + Vue3, with multi-language script hosting, subscription management and environment variables, Qinglong-compatible
-- **Download**: [linzixuanzz/daidai-panel](https://github.com/linzixuanzz/daidai-panel) — get the latest `daidai-linux-arm64.tar.gz` and extract it
+- **About**: Daidai Panel, a lightweight scheduled-task panel built on Go and Vue3. It hosts multi-language scripts, subscriptions and environment variables, and is compatible with Qinglong.
+- **Download**: [linzixuanzz/daidai-panel](https://github.com/linzixuanzz/daidai-panel). Get the latest `daidai-linux-arm64.tar.gz` and extract it.
   - Use the Termux environment to supply python and nodejs
   - nodejs: `pkg update && pkg install nodejs`
   - python 3.12 stable: `pkg update && pkg install tur-repo -y` then `pkg update && pkg install python3.12 -y`
@@ -496,7 +499,7 @@ chmod +x ./daidai-panel-arm64
 ## DDNS-Go dynamic DNS
 
 - **About**: automatically updates dynamic public IP changes into DNS records, supporting Alibaba Cloud, Tencent Cloud, Cloudflare and more
-- **Download**: [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go) — get the latest `ddns-go_X.X.X_linux_arm64.tar.gz`
+- **Download**: [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go). Get the latest `ddns-go_X.X.X_linux_arm64.tar.gz`.
 - **Name**: `ddns-go`
 - **Port**: `9876` (web configuration UI)
 - **Service command**:
@@ -512,7 +515,7 @@ chmod +x ./ddns-go
 ## Beszel lightweight monitoring
 
 - **About**: an extremely lightweight server monitoring panel (CPU / memory / disk / network), single-file deployment, with agents for multi-machine monitoring
-- **Download**: [henrygd/beszel](https://github.com/henrygd/beszel) — get the latest `beszel_X.X.X_linux_arm64.tar.gz`
+- **Download**: [henrygd/beszel](https://github.com/henrygd/beszel). Get the latest `beszel_X.X.X_linux_arm64.tar.gz`.
 - **Name**: `beszel`
 - **Port**: `8090`
 - **Service command**:
@@ -527,9 +530,9 @@ chmod +x ./beszel
 ## Aria2 Next downloader
 
 - **About**: a modern rebuild of aria2 that keeps aria2's command line, config files, session files and JSON-RPC compatibility while replacing the engine with mature libraries (libcurl / libtorrent and more); supports HTTP(S), SFTP, BitTorrent, ED2K, Metalink and HLS/DASH
-- **Download**: [AnInsomniacy/aria2-next](https://github.com/AnInsomniacy/aria2-next) — get the latest `aria2-next-X.X.X-android-arm64` (Android 7.0+ ARM64 build, no extraction needed) and rename it to `aria2-next`
+- **Download**: [AnInsomniacy/aria2-next](https://github.com/AnInsomniacy/aria2-next). Get the latest `aria2-next-X.X.X-android-arm64`, an Android 7.0+ ARM64 build. No extraction needed. Rename it to `aria2-next`.
 - **Name**: `aria2-next`
-- **Port**: `6800` (RPC; no web page — pair it with a frontend such as AriaNg)
+- **Port**: `6800` for RPC. It has no web page, so pair it with a frontend such as AriaNg.
 - **Service command**:
 
 ```shell
@@ -539,7 +542,25 @@ chmod +x ./aria2-next
 ```
 
 ::: warning
-**Note**: the sample secret **must** be replaced with your own strong secret — do not copy it as-is. RPC listens on localhost only by default; add `--rpc-listen-all=true` for LAN access, and always pair public exposure with a strong secret. Task state lives in the `--state-dir` folder — switching it loses unfinished tasks; keep both `--dir` and the state folder fixed so tasks survive restarts.
+**Note**: replace the sample secret with your own strong secret. Do not copy it as-is. RPC listens on localhost only by default. Add `--rpc-listen-all=true` for LAN access, and always pair public exposure with a strong secret. The `--state-dir` folder holds task state. Switching folders loses unfinished tasks. Keep `--dir` and the state folder fixed so tasks survive restarts.
+:::
+
+## OpenTodo task manager
+
+- **About**: an open-source, local-first task manager. One Go binary serves the web app, and one SQLite file holds the data. Idle memory use is about 20 MB.
+- **Download**: get `opentodo-linux-arm64` from the Releases of [OpenTodoApp/OpenTodo](https://github.com/OpenTodoApp/OpenTodo). It is a single file, no extraction needed.
+- **Name**: `opentodo`
+- **Port**: `8080`
+- **Service command**:
+
+```shell
+cd opentodo
+chmod +x ./opentodo-linux-arm64
+./opentodo-linux-arm64
+```
+
+::: warning
+**Note**: the first visit to `http://127.0.0.1:8080` creates an account. On a public deployment, finish setup immediately or set `OPENTODO_SETUP_CODE=required`. Data lives in the `data/` folder under the working directory. Moving to another folder loses tasks.
 :::
 
 ## Coming soon

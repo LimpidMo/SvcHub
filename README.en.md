@@ -3,10 +3,10 @@
 <h1>SvcHub</h1>
   
   <p>
-    <b>Turn your phone into a small "NAS": run services on a bare kernel without containers — boot start, keep-alive and updates in one place</b>
+    <b>Turn your phone into a small NAS. Run services on a bare kernel without containers. SvcHub starts them on boot, keeps them alive and updates them.</b>
   </p>
   <p>
-    <b>Built to aggregate and manage services, so you don't need a separate module for each. If you find it useful, please give the repo a Star ⭐~</b>
+    <b>One module runs several services, so you do not need one module per service. If SvcHub is useful to you, give the repo a star.</b>
   </p>
 
   <p>
@@ -47,60 +47,59 @@
 | ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png) | ![Config Edit](docs/public/images/06-config_edit.png) |
 </div>
 
-## Core Features
+## Core features
 
-- **WebUI**: bilingual (Chinese/English) interface for unified start/stop, configuration management and file editing, service logs and resource usage; browser access supports PWA installation to home
-- **Two service types**: startup configuration and cleanup-command management for **Termux services** and **binary services**. Termux services run without keeping the app in the background and can run as root
-- **Multiple start/stop strategies**: scheduled window start/stop, screen on/off start/stop, Wi-Fi start/stop and more, to meet diverse scheduling needs
-- **Patrol keep-alive**: patrols every 60 seconds by default (configurable 10~86400 seconds), automatically revives services tagged `start`, and rotates logs automatically
-- **Update service**: binary updates from GitHub repositories, version checks every hour/day/week, optional automatic updates, automatic rollback if replacement fails
+- **WebUI**: bilingual interface in Chinese and English. Start and stop services, edit configuration and files, and read logs and resource usage. Install it as a progressive web app on the home screen.
+- **Two service types**: startup configuration and cleanup commands for Termux services and binary services. Termux services need no background app and can run as root.
+- **Multiple start/stop strategies**: scheduled windows, screen state and Wi-Fi connections each control service state. Combine them as needed.
+- **Patrol keep-alive**: patrols every 60 seconds by default, configurable from 10 to 86400 seconds. SvcHub revives services tagged `start` and rotates logs above 1 MB.
+- **Update service**: downloads binary updates from GitHub repositories. It checks hourly, daily or weekly, applies updates automatically when enabled, and rolls back a failed replacement.
 
 > [!TIP]
-> Wake lock is off by default. To reduce the impact of Doze or CPU sleep on patrols and update checks, enable it in "Basic Settings".
+> SvcHub leaves wake lock off by default. Doze or CPU sleep can delay patrols and update checks. Turn on wake lock in Basic Settings to reduce that effect.
 
-## Getting Started
+## Getting started
 
-1. Download the module ZIP from [Releases](https://github.com/LimpidMo/SvcHub/releases/)
-2. In your root manager → Modules → Install from local storage, flash the ZIP; volume keys offer an optional DNS resolve mount (skipped by default)
-3. Reboot after installation; existing configuration is preserved on upgrade
-4. In KernelSU or APatch manager → Modules → open SvcHub → enter the WebUI
-5. Add services, edit configuration and start them
+1. Download the module ZIP from [Releases](https://github.com/LimpidMo/SvcHub/releases/).
+2. In your root manager, open Modules and install the ZIP from local storage. Volume keys offer a DNS resolver mount, skipped by default.
+3. Reboot. Upgrades preserve existing configuration.
+4. In KernelSU or APatch, open Modules, tap SvcHub and open the WebUI.
+5. Add services, edit configuration and start them.
 
 > [!NOTE]
-> Magisk users have no manager WebUI access. External access is enabled by default on first install: open `http://127.0.0.1:5555` in a browser, default password `admin`, and the first login forces a password change. KernelSU / APatch disable external access by default; enable it in the manager after changing the password.
+> Magisk has no manager WebUI entry. A first install enables external access by default. Open `http://127.0.0.1:5555` in a browser, use the default password `admin` and change it on first login. KernelSU and APatch disable external access by default. Enable it in the manager after changing the password.
 
 ## Documentation
 
 Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https://limpidmo.github.io/SvcHub).
 
-- [Docs Home](https://limpidmo.github.io/SvcHub/en/) — feature overview and docs entry
+- [Docs Home](https://limpidmo.github.io/SvcHub/en/) gives an overview and links to every page.
 
 **Guide**
 
-- [Introduction](https://limpidmo.github.io/SvcHub/en/guide/) — module scope and core concepts
-- [Start/Stop Services](https://limpidmo.github.io/SvcHub/en/guide/features) — schedule / screen / Wi-Fi control and priority
-- [Patrol Keep-alive](https://limpidmo.github.io/SvcHub/en/guide/keepalive) — patrol interval and service keep-alive
-- [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) — Termux and binary service examples
-- [Termux Service](https://limpidmo.github.io/SvcHub/en/guide/termux) · [Binary Service](https://limpidmo.github.io/SvcHub/en/guide/binary) — configuration reference
-- [Update Config](https://limpidmo.github.io/SvcHub/en/guide/update) — binary update JSON configs
-- [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) · [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) — usage notes and troubleshooting
-- [Changelog](https://limpidmo.github.io/SvcHub/guide/changelog) — release history
+- [Introduction](https://limpidmo.github.io/SvcHub/en/guide/) explains the module's scope and core concepts.
+- [Start/Stop Services](https://limpidmo.github.io/SvcHub/en/guide/features) covers scheduled, screen and Wi-Fi control, plus priority.
+- [Patrol Keep-alive](https://limpidmo.github.io/SvcHub/en/guide/keepalive) explains patrol intervals and service revival.
+- [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) shows Termux and binary service configurations.
+- [Termux Service](https://limpidmo.github.io/SvcHub/en/guide/termux) and [Binary Service](https://limpidmo.github.io/SvcHub/en/guide/binary) are the configuration references.
+- [Update Config](https://limpidmo.github.io/SvcHub/en/guide/update) holds binary update JSON configs.
+- [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) and [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) cover usage notes and troubleshooting.
+- [Changelog](https://limpidmo.github.io/SvcHub/guide/changelog) lists release changes.
 
 **Development**
 
-- [Local Development](https://limpidmo.github.io/SvcHub/en/dev/) — run real scripts in a PC sandbox
-- [Module Build](https://limpidmo.github.io/SvcHub/en/dev/build) — packaging and validation
+- [Local Development](https://limpidmo.github.io/SvcHub/en/dev/) runs real scripts in a PC sandbox.
+- [Module Build](https://limpidmo.github.io/SvcHub/en/dev/build) covers packaging and validation.
 
 ## Notes
 
-- Verify the safety of services and commands yourself before adding them to the module; you are responsible for your own actions and their results
-- Termux services require the installed Termux app with the matching package installed via `pkg install`; download binaries for binary services from trusted sources only, and make them executable (`chmod +x`) yourself
-- All scripts are POSIX sh, compatible with Android `/system/bin/sh`
-- Modding has risks — back up your data. The code is fully public; review it before flashing
-
+- Check that your services and commands are safe before adding them to the module. You are responsible for the results.
+- Termux services need the Termux app and packages installed with `pkg install`. Download binaries for binary services from trusted sources and run `chmod +x` on them.
+- All scripts use POSIX sh and run under Android `/system/bin/sh`.
+- Back up your data before flashing. The code is public. Review it first.
 
 ## License
 
-[GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html) · See [LICENSE](LICENSE) for the full text
+Licensed under [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html). Full text in [LICENSE](LICENSE).
 
 Copyright (C) 2026 LimpidMo

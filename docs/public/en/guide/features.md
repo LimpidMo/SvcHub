@@ -1,12 +1,12 @@
 # Start/Stop Services
 
-**Priority** (when all features are on — not recommended): Scheduled window > Screen on/off > Wi-Fi > regular patrol.
+Priority when all features are on, which is not recommended: scheduled window, then screen on/off, then Wi-Fi, then regular patrol.
 
 ## Scheduled Stop Window
 
 All services stop within a daily time window and normal patrol resumes afterwards.
 
-- Stop time ~ start time: saved automatically once chosen; overnight windows are supported (e.g. stop at 22:00, start at 07:00 — that span is the stop window)
+- Stop time to start time: saved once chosen. Overnight windows work. For example, stop at 22:00 and start at 07:00. That span is the stop window.
 
 ## Screen On/Off Services
 

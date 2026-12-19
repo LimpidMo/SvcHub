@@ -1,6 +1,6 @@
 # Update Configuration
 
-This page collects update configurations for common binary services — import them in the WebUI. The paths match the folder layout described in [Binary Service](/en/guide/binary).
+This page collects update configurations for common binary services. Import them in the WebUI. The paths match the folder layout in [Binary Service](/en/guide/binary).
 
 ## How to use
 
@@ -10,7 +10,7 @@ This page collects update configurations for common binary services — import t
 
 Import replaces by name by default: same-name entries update their fields while the device keeps its existing version records, and other entries stay untouched; the import dialog also offers "overwrite".
 
-Auto update and linked services are disabled in these configs by default — after importing, turn on the switch and link the matching service yourself if you need them.
+Auto update and linked services are off by default in these configs. After importing, turn on the switch and link the matching service if you need them.
 
 ## Fields
 
@@ -25,7 +25,7 @@ Auto update and linked services are disabled in these configs by default — aft
 | `vercmd` | No | Version query **argument** (e.g. `--version`; the actual command is `<target> <vercmd>`); leave empty to try common ones |
 | `auto` | No | `true` updates automatically when a new version is found; defaults to `false` |
 
-Installed and latest versions are recorded automatically — no need to fill them in.
+SvcHub records installed and latest versions automatically. You do not need to fill them in.
 
 ## Individual entries
 
@@ -85,6 +85,21 @@ Installed and latest versions are recorded automatically — no need to fill the
   "mode": "file",
   "svc": "",
   "vercmd": "--version",
+  "auto": false
+}
+```
+
+### OpenTodo
+
+```json
+{
+  "name": "opentodo",
+  "repo": "OpenTodoApp/OpenTodo",
+  "asset": "opentodo-linux-arm64",
+  "target": "./opentodo/opentodo-linux-arm64",
+  "mode": "raw",
+  "svc": "opentodo",
+  "vercmd": "",
   "auto": false
 }
 ```
@@ -158,6 +173,16 @@ Import everything at once:
     "mode": "file",
     "svc": "",
     "vercmd": "-v",
+    "auto": false
+  },
+  {
+    "name": "opentodo",
+    "repo": "OpenTodoApp/OpenTodo",
+    "asset": "opentodo-linux-arm64",
+    "target": "./opentodo/opentodo-linux-arm64",
+    "mode": "raw",
+    "svc": "opentodo",
+    "vercmd": "",
     "auto": false
   }
 ]

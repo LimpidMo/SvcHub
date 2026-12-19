@@ -89,6 +89,21 @@
 }
 ```
 
+### OpenTodo
+
+```json
+{
+  "name": "opentodo",
+  "repo": "OpenTodoApp/OpenTodo",
+  "asset": "opentodo-linux-arm64",
+  "target": "./opentodo/opentodo-linux-arm64",
+  "mode": "raw",
+  "svc": "opentodo",
+  "vercmd": "",
+  "auto": false
+}
+```
+
 ### Mihomo
 
 ```json
@@ -158,6 +173,16 @@
     "mode": "file",
     "svc": "",
     "vercmd": "-v",
+    "auto": false
+  },
+  {
+    "name": "opentodo",
+    "repo": "OpenTodoApp/OpenTodo",
+    "asset": "opentodo-linux-arm64",
+    "target": "./opentodo/opentodo-linux-arm64",
+    "mode": "raw",
+    "svc": "opentodo",
+    "vercmd": "",
     "auto": false
   }
 ]

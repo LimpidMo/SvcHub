@@ -2,7 +2,7 @@
 
 ## A Termux service fails to start with Permission denied when not running as root
 
-Two cases: either the service genuinely needs root privileges, or the file ownership is wrong — fix it as follows.
+Two causes: the service needs root privileges, or the file ownership is wrong. Fix it as follows.
 
 Termux services run as the full Termux user (user and group). If the service folder is still owned by root, the service cannot access it and fails to start. Fix: run the following command as root
 
@@ -17,7 +17,7 @@ Binary services run as root, and the cause of a failed start is almost always wr
 
 ### `exec: Exec format error` (architecture mismatch)
 
-The downloaded binary targets a different CPU architecture than your device. Most phones are `aarch64` — download the `linux_arm64` / `arm64` build, not `amd64`, `x86_64` or `armv7`.
+The downloaded binary targets a different CPU architecture than your device. Most phones are `aarch64`. Download the `linux_arm64` or `arm64` build, not `amd64`, `x86_64` or `armv7`.
 
 Self-check:
 
@@ -41,7 +41,7 @@ readelf -d ./xxx | grep NEEDED       # lists all shared library dependencies; an
 
 ### `no such file or directory` (wrong path) or `inaccessible or not found` (not found)
 
-Binary services default to the working directory `/data/media/0/Server`, i.e. the external storage folder `/storage/emulated/0/Server`. If you put the binary in a `test` subfolder, the start command must first `cd test` to switch into it and then run `./xxx` — that is, `cd test;./xxx`.
+Binary services use `/data/media/0/Server` as the working directory, which is the external storage folder `/storage/emulated/0/Server`. If you put the binary in a `test` subfolder, the start command must enter that folder first: `cd test;./xxx`.
 
 ### `Permission denied` (not executable)
 
@@ -51,11 +51,11 @@ This module does not change binary file permissions. Run `chmod +x ./xxx` yourse
 
 ## Magisk users cannot find the WebUI entry
 
-Magisk has no manager Action entry. External access is on by default on fresh installs; visit `http://127.0.0.1:5555` with default password `admin` — the first login forces a change. KernelSU / APatch start with web access off; change the password in the manager to enable it.
+Magisk has no manager Action entry. A fresh install enables external access by default. Visit `http://127.0.0.1:5555` with the default password `admin`. The first login forces a password change. KernelSU and APatch start with web access off. Change the password in the manager to enable it.
 
 ## Services do not auto-start on boot after turning off "Patrol keep-alive"
 
-The patrol keep-alive switch only controls periodic revival, not the first boot round — boot startup is not governed by that switch. If services still do not start on boot, check whether they carry the green `start` tag (editable on the config page) and whether a stop window, screen-off whitelist or Wi-Fi strategy is suppressing the start.
+The patrol keep-alive switch controls periodic revival. It does not control the first boot round. If services still do not start on boot, check the green `start` tag on the config page. Also check for a stop window, a screen-off whitelist or a Wi-Fi strategy that blocks the start.
 
 ## My manually started service was killed automatically
 
@@ -77,7 +77,7 @@ Upgrades preserve the three files in `config/` automatically. If configuration i
 
 ## Does a Termux service need the Termux app kept in the background
 
-No. Starting a service inside Termux does not launch the Termux background app, and no autostart helper is needed. The module only uses the packages installed by Termux to start the service — it does not start the Termux app itself.
+No. Starting a service inside Termux does not launch the Termux background app, and no autostart helper is needed. SvcHub uses the packages installed by Termux to start the service. It does not start the Termux app itself.
 
 ## Services respond slowly or do not run after the screen turns off or the device locks
 
