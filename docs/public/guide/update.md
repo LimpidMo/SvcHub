@@ -18,9 +18,9 @@
 |---|---|---|
 | `name` | 是 | 条目名，仅 `A-Z a-z 0-9 . _ -`，同时用于匹配关联服务 |
 | `repo` | 是 | GitHub 仓库，格式 `owner/repo` |
-| `asset` | 是 | Release 资产文件名，支持 `{ver}`（去前导 v 的版本号）与 `{tag}`（完整 tag） |
+| `asset` | 是 | Release 资产文件名，支持 `{ver}`（去前导 v 的版本号）、`{tag}`（完整 tag）与 `{*}` 通配 |
 | `target` | 是 | 目标文件路径，相对服务目录（如 `./memos/memos`），不能以 `/` 开头或包含 `..` |
-| `mode` | 否 | 解包方式：`file` 取归档内单文件（默认）、`dir` 解包并入目标所在目录、`raw` 下载即二进制 |
+| `mode` | 否 | 解包方式：`unzip` 解压并入目标所在目录（默认）、`raw` 下载即二进制；旧 `file`/`dir` 配置自动按 `unzip` 处理 |
 | `svc` | 否 | 关联的二进制服务名，更新时自动停启并探活，留空只替换文件 |
 | `vercmd` | 否 | 版本查询**参数**（如 `--version`，实际执行 `<target> <vercmd>`），留空自动逐个尝试 |
 | `auto` | 否 | `true` 时检查到新版本自动更新，默认 `false` |
@@ -37,7 +37,7 @@
   "repo": "usememos/memos",
   "asset": "memos_{ver}_linux_arm64.tar.gz",
   "target": "./memos/memos",
-  "mode": "file",
+  "mode": "unzip",
   "svc": "memos",
   "vercmd": "--version",
   "auto": false
@@ -52,7 +52,7 @@
   "repo": "rustdesk/rustdesk-server",
   "asset": "rustdesk-server-linux-arm64v8.zip",
   "target": "./rustdesk-server/hbbr",
-  "mode": "dir",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "--version",
   "auto": false
@@ -67,7 +67,7 @@
   "repo": "EasyTier/EasyTier",
   "asset": "easytier-linux-aarch64-v{ver}.zip",
   "target": "./easytier/easytier-core",
-  "mode": "dir",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "--version",
   "auto": false
@@ -82,7 +82,7 @@
   "repo": "stashapp/stash",
   "asset": "stash-linux-arm64v8",
   "target": "./stash/stash",
-  "mode": "file",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "--version",
   "auto": false
@@ -112,7 +112,7 @@
   "repo": "MetaCubeX/mihomo",
   "asset": "mihomo-android-arm64-v8-v{ver}.gz",
   "target": "./mihomo/mihomo",
-  "mode": "file",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "-v",
   "auto": false
@@ -130,7 +130,7 @@
     "repo": "usememos/memos",
     "asset": "memos_{ver}_linux_arm64.tar.gz",
     "target": "./memos/memos",
-    "mode": "file",
+    "mode": "unzip",
     "svc": "memos",
     "vercmd": "--version",
     "auto": false
@@ -140,7 +140,7 @@
     "repo": "rustdesk/rustdesk-server",
     "asset": "rustdesk-server-linux-arm64v8.zip",
     "target": "./rustdesk-server/hbbr",
-    "mode": "dir",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "--version",
     "auto": false
@@ -150,7 +150,7 @@
     "repo": "EasyTier/EasyTier",
     "asset": "easytier-linux-aarch64-v{ver}.zip",
     "target": "./easytier/easytier-core",
-    "mode": "dir",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "--version",
     "auto": false
@@ -160,7 +160,7 @@
     "repo": "stashapp/stash",
     "asset": "stash-linux-arm64v8",
     "target": "./stash/stash",
-    "mode": "file",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "",
     "auto": false
@@ -170,7 +170,7 @@
     "repo": "MetaCubeX/mihomo",
     "asset": "mihomo-android-arm64-v8-v{ver}.gz",
     "target": "./mihomo/mihomo",
-    "mode": "file",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "-v",
     "auto": false

@@ -10,19 +10,20 @@ KernelSU / Magisk / APatch 通用模块：开机自启 + 保活两类服务（Te
 
 | 文件 | 职责 |
 |---|---|
-| `lib.sh` | 公共库 facade：调用方先设 `MODDIR=${0%/*}` 再 source，否则 `exit 1`；按固定顺序 source `lib/` 七模块（只被它 source，不单独执行） |
+| `lib.sh` | 公共库 facade：调用方先设 `MODDIR=${0%/*}` 再 source，否则 `exit 1`；按固定顺序 source `lib/` 八模块（只被它 source，不单独执行） |
 | `lib/core.sh` | 路径/常量、Termux 环境、su 探测、日志与轮转、`run_lines`、校验/集合判断、`enc_js`/`dec_js`、JSON 助手 |
 | `lib/i18n.sh` | `ui_msg`/`ui_fill` 双语文案表 |
-| `lib/config.sh` | `SETTING_KEYS` schema、设置/服务/更新条目读写、`load_web_conf` |
+| `lib/config.sh` | `SETTING_KEYS` schema、设置/服务/更新条目读写与版本字段回写、`load_web_conf` |
 | `lib/proc.sh` | pid 判定、启停、收尾命令、`stop_all`/`compute_runset` |
 | `lib/policy.sh` | 定时窗、亮屏/锁屏、Wi-Fi 策略与启动门控、唤醒锁、巡检轮（周期与 Action 手动共用，带互斥锁） |
 | `lib/webui.sh` | 会话、失败计数、密码/Token、端口与 busybox |
-| `lib/update.sh` | 版本比较、GitHub release 探测、下载校验、解包替换与回滚 |
+| `lib/download.sh` | 通用下载（curl/busybox 超时、进度日志）、sha256 校验、归档识别与解包 |
+| `lib/github.sh` | GitHub release 探测、资产模板匹配、代理回退、`source.json` 拉取与版本比较 |
 | `customize.sh` | 安装入口（`ASH_STANDALONE=1`）：保留旧 `config/` 三文件与 `run/session/tsess_*` → 音量键选语言（升级沿用旧值，5 秒超时默认中文）→ 选 DNS 挂载（不选写 `skip_mount`）→ chmod 补 exec 位 → Termux 检测 |
 | `service.sh` | 开机入口：清残留 → 写 `run/boot_id` → 后台开机命令 → 默认哈希落盘/迁移 → 起 httpd（开关开且哈希就绪，失败不阻塞）→ `nohup supervisor.sh` |
 | `supervisor.sh` | 保活守护，单实例（`run/supervisor.pid`），按 `sleep_interval` 分片巡检；`disable` 时停全部服务+httpd 后退出 |
 | `action.sh` | WebUI/Manager 子命令 API（`case "$1"` 白名单分发，source 时只定义函数不执行）；`savesettings` 拒 `webui_*` 键 |
-| `updater.sh` | 二进制更新 CLI（`check`/`update <name>`/`updateall`），单实例锁 `run/update.pid`，日志每行 `[条目名]` 前缀 |
+| `updater.sh` | 二进制更新 CLI（`check`/`update <name>`/`updateall`）与更新策略：版本探测、本地版本实测、备份回滚；单实例锁 `run/update.pid`，日志每行 `[条目名]` 前缀 |
 | `httpd.sh` | 外部访问 httpd 生命周期（`start|stop|status`），supervisor pid+端口双探活保活 |
 | `uninstall.sh` | 杀 supervisor、停全部服务与 httpd 后 `rm -rf run/`，只碰自家资源 |
 | `webroot/index.html` | 单文件 SPA：有管理器 API 走 `ksuApi.exec`，无 API 走 fetch + 登录页 + `whoami` 静默自检 |
@@ -43,7 +44,7 @@ KernelSU / Magisk / APatch 通用模块：开机自启 + 保活两类服务（Te
 - 写入模型：原子替换（`.tmp` → `mv`，600 权限），写后清 `LOAD_CFG_DONE`；`load_cfg_sh` 同进程缓存（`load_settings`+`load_services`），高频只读走 `webui_status_fast`（sed 直读三键免全量 load）
 - `webui_*` 四键不走 `savesettings`（专用子命令）；`webui_password_default=1`（仍是默认密码）时外部通道业务接口 403 仅放行登录/改密，管理器 `webuistart` 拒开，改密即清零；空哈希首次生成随机盐 admin 哈希落盘
 - `services.conf`：文件 6 段 `type|name|port|auto|cmd|end_cmd`（先全部 termux，`# binary` 后全部 binary）；内存两类统一 5 段（去 type）。首行 `# svc-v1.4.0 ...` 为格式标记，`load_services` 按标记分档迁移（`# svc-v1.3.6`=旧 5 段补空 end_cmd；无标记=更旧 6 段丢 extra），写回自动升级——**按标记分档，不用段数判断**（end_cmd 可含 `|`，段数越界会误吞 auto 段）。非法行读时跳过记 supervisor.log，写时整单拒绝带行号
-- `update.conf`：10 段 `name|repo|asset|target|mode|svc|ins_ver|vercmd|update_ver|auto`；`mode`=file（解包取单文件，支持嵌套归档）/dir（解包并入目标二进制所在目录，只覆盖归档内文件）/raw（不解包）；`vercmd` 是**版本查询参数**（实际执行 `<目标路径> <参数>`），含 `|` 拒绝；`auto`=1 时检查发现新版本自动更新。非法行读跳过、写整单拒绝带行号；升级时 `customize.sh` 保留
+- `update.conf`：10 段 `name|repo|asset|target|mode|svc|ins_ver|vercmd|update_ver|auto`；`mode`=unzip（解包并入目标二进制所在目录，只覆盖归档内文件；旧 `file`/`dir` 读时自动迁移为 unzip）/raw（不解包）；`vercmd` 是**版本查询参数**（实际执行 `<目标路径> <参数>`），含 `|` 拒绝；`auto`=1 时检查发现新版本自动更新。非法行读跳过、写整单拒绝带行号；升级时 `customize.sh` 保留
 - `web.conf` 由 `load_web_conf` 白名单解析 + 范围钳制（非法回 `*_DEF` 默认，改后开关重开生效）
 - 名单类键（`wifi_*`/`screen_*`）换行分隔，`validate_name_list` 校验；改名/删服务须同步清名单免留孤儿
 
@@ -57,14 +58,16 @@ KernelSU / Magisk / APatch 通用模块：开机自启 + 保活两类服务（Te
 | `run/session/tsess_*` | Token 会话（TOKEN_DAYS）；regen 清空，改密不清，重装未过期保留 |
 | `run/webui_fail_*` | 按 IP 失败计数（`次数:解锁时间`），锁定期内不删 |
 | `run/update_last_check` / `run/update_tmp/` | 上次周期检查时间戳 / 更新临时文件（结束即清） |
-| `log/*.log` | 每服务一个 + supervisor/boot_commands/run_test/stop/screen/schedule/webui/update |
+| `run/cache/source.json` / `run/cache/runtime.json` | 服务与运行环境资源清单缓存（在线成功后写；开机与重装清理；在线失败回退） |
+| `run/bindl_tmp/` / `run/bindl.pid` / `run/bindl.name` / `run/bindl.kind` | 资源下载临时目录、单实例锁、当前任务名与类型 `service|runtime`（失败/暂停清理） |
+| `log/*.log` | 每服务一个 + supervisor/boot_commands/run_test/stop/screen/schedule/webui/update/bindl |
 | `disable` | 存在则 supervisor 停全部+退，service.sh 跳过启动 |
 
 ## 执行流
 
 1. **保活巡检**：`supervisor.sh` 三阶段等待（boot_completed → ce_available → su_ready，最多 300s 超时仍继续）→ 每轮批量 `detect_running` 启动 `auto=start` 且未被 `starts_blocked_reason` 阻断的服务 → `sleep_slice` 把间隔拆 ≤60s 分片（亮屏启停开启且等待态压 10s）。分片内边沿顺序与优先级：`disable` > 定时窗（全停含白名单）> 熄屏（停非白名单）> 巡检 > Wi-Fi（停无条件、启动受 SSID 门控）。停止路径收敛 `stop_svc`，确认死后执行收尾命令（`run_end_cmd`，与启动 cmd 同模型整段一次 `su -c`，记 `log/stop.log`）
 2. **巡检关闭**（`patrol_enabled=0`）只停周期拉起：开机首轮仍放行（`PATROL_BOOT`），出停止窗/亮屏解锁经 `PATROL_RESUME`（sched/screen）放行一次，Wi-Fi 边沿启停照常；httpd 保活/日志轮转/边沿检测不受影响
-3. **管理器通道**：`index.html` → `ksuApi.exec("sh $MODDIR/action.sh <subcmd>")` → 白名单分发。前端：`init` 双预加载，失败各整体重试一次（并发复用同一 promise）；全量保存先 `savesettings` 后 `saveservices`，开关/服务增删走单键；服务弹窗 `modal-svc` 复用，四个名单选择弹窗 `openWifiModal` 复用（互斥组已选置灰）
+3. **管理器通道**：`index.html` → `ksuApi.exec("sh $MODDIR/action.sh <subcmd>")` → 白名单分发。注意实机 `ksu.exec` 是同步调用且只保留 stdout 最后一行：action 返回给管理器的结构化数据必须单行，前端先渲染弹窗/加载态再调用。前端：`init` 双预加载，失败各整体重试一次（并发复用同一 promise）；全量保存先 `savesettings` 后 `saveservices`，开关/服务增删走单键；服务弹窗 `modal-svc` 复用，四个名单选择弹窗 `openWifiModal` 复用（互斥组已选置灰）
 4. **外部通道**：`api.cgi` 鉴权三轨（Cookie `SVC_SESS` 按 SESS_TTL / Bearer Token 按 TOKEN_DAYS / 业务接口 `?token=`）→ 透传 `action.sh`。会话复用续期不新建；Token 本身永不过期，仅 regen（换 Token 并清 Token 会话）/重装失效；改密只清密码会话；连续错 `FAIL_MAX` 次锁 `FAIL_LOCK` 秒；前端 `httpToken` 内存变量靠 Cookie + `whoami` 静默恢复
 5. **二进制更新**：`ins_ver`（已装）与 `update_ver`（检查到的）都落盘，`getupdates` 离线比较出 `has_update`；版本取 release `tag_name`（与资产文件名无关），资产模板 `{ver}`/`{tag}` 占位。`updatecheck`/周期检查都后台拉起 `updater.sh check` 立即返回（manager 通道同步 XHR 不能等下载），前端轮询 `updatestatus`；`check` 逐条目串行，`auto=1` 且有更新直接进完整更新流程。手动/自动共用 `update_entry`：探测 → 比对 → 拼资产名 → 下载（进度写日志）→ sha256 校验 → 解包 → 停关联服务（第 6 段 `svc` 软引用，空则不停）→ 同目录 `.svchub_new` + `mv` 覆盖 → 启服务 → 探活 → 失败回滚，成功写 `ins_ver`
 
@@ -148,5 +151,9 @@ node tools/mock-server.js reset    # 恢复出厂：删沙盒 config/run/log 重
 | cmd 转义 | 服务命令库存恒为字面 `\n` 单行；前端 `normalizeCmd` 不给行尾补 `;`（`do;`/`then;` 会语法错，仅末行去分号防 `;;`）；`launch_svc` 执行前 `dec_js` 还原真换行 |
 | awk/模式 | 转义只用逐字符 substr 拼接（busybox `gsub` 反斜杠语义与 gawk 不一致）；取末字段禁 `$5`（cmd 含管道被截断）用 `for(i=6;i<=NF;i++)` 重拼；`case` 双引号内 `*` 是字面量（曾致 `rm -rf /*` 漏拦），多模式用 `grep -m1 -E` |
 | 共享助手 | 跨脚本逻辑收敛 `lib/`：`sup_log`/`run_lines`/`compute_runset`/`starts_blocked_reason`（启动禁令唯一门控）/`refresh_screen_gate`（fail-open）/`stop_all`；新增重复逻辑先进 lib 再调用 |
-| 二进制更新 | 探测走 `api.github.com` API（`github.com/.../releases/latest` 代理 302 返 403）；未认证配额 60 次/时/IP；归档按 magic bytes 识别不靠扩展名；替换必须同目录写 `.svchub_new` 再 `mv`（`/data/media/0/Server` 是 FUSE，跨目录 mv 不原子）；设备下载靠 busybox wget（toybox 不支持 HTTPS），curl 存在则优先但 4xx/5xx 不重试；**周期只探测不替换**（上游坏 release 是常态）；`cmd_check` 的 `check_entry` 绝不能放 `$()` 子 shell（全局 UPDATE_ASSETS 丢失）；本地版本靠「目标路径+查询参数」实测，字段只填参数 |
+| 二进制更新 | 探测走 `api.github.com` API（`github.com/.../releases/latest` 代理 302 返 403）；未认证配额 60 次/时/IP；归档按 magic bytes 识别不靠扩展名；替换必须同目录写 `.svchub_new` 再 `mv`（`/data/media/0/Server` 是 FUSE，跨目录 mv 不原子）；设备下载靠 busybox wget（toybox 不支持 HTTPS），curl 存在则优先但 4xx/5xx 不重试；**周期只探测不替换**（上游坏 release 是常态）；`cmd_check` 的 `check_entry` 把资产列表写 `run/update_tmp/latest.assets`，自动更新直接复用；本地版本靠「目标路径+查询参数」实测，字段只填参数 |
+| 管理器 exec 输出 | **实机 `ksu.exec` 只保留 stdout 最后一行（libsu fastCmd）**：多行 JSON 前端只剩 `]`，`JSON.parse` 失败并显示“获取资源列表失败”，但外部 5555 CGI 正常；遇到“管理器不行、外部可以”先查这里。`action.sh` 返回结构化数据必须压成单行（`binlist` 用 `tr -d '\n\r'`），错误细节写 `log/bindl.log` 或返回单行 JSON，不依赖 stderr；同步调用会卡住首屏，先渲染弹窗/加载态再调用 |
+| 资源清单 | `source.json` / `runtime.json` 在线优先：配置 `update_proxy_prefix` 时先代理、失败回退原始 GitHub 链接；超时代理 5 秒、直连 10 秒。在线成功才写 `run/cache/{source,runtime}.json`，失败回退缓存并在 `log/bindl.log` 记原因；缓存用 `cmp -s` 比较内容，相同不重写、不同才临时文件 `mv` 原子替换（**不要按 mtime/hash 判断**）；缓存上限 256KB 且首行首字符必须 `[`，防代理返回 200 HTML/截断页；开机与重装清理缓存，首次运行重新联网 |
+| 运行环境 | `runtime.json` 条目走 `bindl.sh download-runtime`；落 `SERVER_DIR/runtime/<name>`，声明的 `bins` 在 `SERVER_DIR/bin` 生成包装脚本并仅对这些文件 `chmod +x`（服务下载仍不自动 chmod）；`launch_svc` 与 `run_end_cmd` 仅二进制服务将 `SERVER_DIR/bin` 注入 PATH，Termux 服务不注入；GitHub 探测资产允许 `digest: null`（输出 `name||size`，跳过校验） |
+| 下载与解包 | busybox `wget` 无内置超时参数，必须用系统或 busybox `timeout` 包装，并清理 `http_proxy`/`https_proxy` 等环境变量；`tar` 验真看自身退出码且列表非空，**禁止把 `tar -tzf` 输出管道交给 `grep`**（管道只看 grep 退出码，裸 `.gz` 会误判成 tar 后解出 `payload`）；裸 gz 优先用 gzip 头内嵌 FNAME，兜底资产名去压缩后缀再兜底 `payload`；下载失败/暂停清 `run/bindl_tmp` |
 | 构建产物 | `*.zip`/`run/`/`log/`/`dist/`/`.mock-sandbox/` 已 gitignore，勿新增入库 |

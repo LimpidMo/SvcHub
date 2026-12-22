@@ -49,11 +49,11 @@
 
 ## Core features
 
-- **WebUI**: bilingual interface in Chinese and English. Start and stop services, edit configuration and files, and read logs and resource usage. Install it as a progressive web app on the home screen.
+- **WebUI**: bilingual interface in Chinese and English. Start and stop services, edit configuration and files, read logs and resource usage, and manage boot commands and test commands. Install it as a progressive web app on the home screen.
 - **Two service types**: startup configuration and cleanup commands for Termux services and binary services. Termux services need no background app and can run as root.
 - **Multiple start/stop strategies**: scheduled windows, screen state and Wi-Fi connections each control service state. Combine them as needed.
 - **Patrol keep-alive**: patrols every 60 seconds by default, configurable from 10 to 86400 seconds. SvcHub revives services tagged `start` and rotates logs above 1 MB.
-- **Update service**: downloads binary updates from GitHub repositories. It checks hourly, daily or weekly, applies updates automatically when enabled, and rolls back a failed replacement.
+- **Downloads and updates**: downloads binaries and runtime files from GitHub repositories. It checks hourly, daily or weekly, applies updates automatically when enabled, and rolls back a failed replacement.
 
 > [!TIP]
 > SvcHub leaves wake lock off by default. Doze or CPU sleep can delay patrols and update checks. Turn on wake lock in Basic Settings to reduce that effect.
@@ -97,6 +97,16 @@ Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https:
 - Termux services need the Termux app and packages installed with `pkg install`. Download binaries for binary services from trusted sources and run `chmod +x` on them.
 - All scripts use POSIX sh and run under Android `/system/bin/sh`.
 - Back up your data before flashing. The code is public. Review it first.
+
+## Star History
+If SvcHub is useful to you, give the repo a star. Your support keeps the project maintained.
+
+<div align="center">
+<img src="docs/public/images/thanks_star.gif" alt="Thanks for the stars" width="120" />
+
+[![Star History Chart](https://api.star-history.com/svg?repos=LimpidMo/SvcHub&type=Date)](https://star-history.com/#LimpidMo/SvcHub&Date)
+
+</div>
 
 ## License
 

@@ -36,12 +36,16 @@ chmod +x ./memos
 
 - **介绍**：一个本地 AI 网关，用于集中管理和无缝切换各类 AI Agent 的底层模型，且支持插件、自动签到。
 - **下载**：[yetone/magpie](https://github.com/yetone/magpie)，下载最新 `magpie-cli-android-arm64`，无需解压
-  - 若需使用插件服务需使用 bun，则需下载[oven-sh/bun/](https://github.com/oven-sh/bun) 下载最新的`bun-linux-aarch64.zip`解压放到 magpie 同一文件夹
+  - 插件服务需要 bun：可在资源下载页「运行环境」安装，或从 [oven-sh/bun](https://github.com/oven-sh/bun) 下载最新 `bun-linux-aarch64.zip`，解压后将 `bun` 放入 magpie 文件夹
 - **名称**：`magpie`
 - **端口**：`3430`
 - **服务命令**：
 
 ```shell
+# 默认使用资源下载页安装的 bun（位于服务目录 bin 下）
+export MAGPIE_BUN="$PWD/bin/bun"
+# 手动下载 bun 解压放入 magpie 文件夹时，注释掉上行并取消注释下行
+#export MAGPIE_BUN="$PWD/magpie/bun"
 cd magpie
 chmod +x ./magpie-cli-android-arm64
 # 设置环境变量（把配置写到当前目录下的）
@@ -50,9 +54,8 @@ export XDG_CONFIG_HOME=$PWD/.config
 export XDG_DATA_HOME=$PWD/.local/share
 export XDG_CACHE_HOME=$PWD/.cache
 export MAGPIE_WEB_KEY="你的16位网页登录长密码"
-# 若要下载插件时需使用bun，无则去掉这两行
-chmod +x ./bun
-export MAGPIE_BUN="$PWD/bun"
+# 手动下载 bun 时取消下行注释
+#chmod +x ./bun
 # 若需局域网使用加 --lan 参数并自行配置证书
 ./magpie-cli-android-arm64 web --no-open
 ```
@@ -106,6 +109,7 @@ chmod +x ./mihomo
 ```shell
 # 若无法检查更新，可尝试使用 Termux 的CA证书
 export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
+# 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留
 export PATH=$PWD
 cd stash
 chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
@@ -123,6 +127,8 @@ chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
 - **服务命令**：
 
 ```shell
+# 使用 Termux 的CA证书解决备份、更新检查等问题
+export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 cd fast-note-sync-service
 chmod +x ./fast-note-sync-service
 ./fast-note-sync-service run

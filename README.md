@@ -52,11 +52,11 @@
 
 ## 核心功能
 
-- **WebUI**：中英双语界面，统一管理服务启停、配置管理及文件编辑、查看服务日志及占用；网页访问支持 PWA 安装至桌面
+- **WebUI**：中英双语界面，统一管理服务启停、配置管理及文件编辑、查看服务日志及占用、开机命令及测试命令等；网页访问支持 PWA 安装至桌面
 - **两类服务**：支持 **Termux 服务** 与 **二进制服务** 的启动配置及收尾命令管理。Termux 服务无需软件挂后台，可以 root 执行
 - **多种启停策略**：支持定时窗口启停、亮屏启停、Wi-Fi 启停等策略满足多样化启停需求
 - **巡检保活**：默认 60 秒巡检一次（可配置 10~86400 秒），自动拉起带 `start` 标签的服务，日志自动轮转
-- **更新服务**：支持来源于 GitHub 仓库的二进制文件更新，可按每小时/天/周检查版本，可开启自动更新，替换失败自动回滚
+- 下载与更新：支持来源于 GitHub 仓库的二进制/运行环境文件下载、更新，可按每小时/天/周检查版本，可开启自动更新，替换失败自动回滚
 
 > [!TIP]
 > 本模块默认不开启唤醒锁，如需减少锁屏 Doze 或 CPU 休眠的对巡检、更新检查等的影响，可在「基本设置」开启唤醒锁
@@ -99,6 +99,16 @@
 - Termux 服务依赖已安装的 Termux 应用并下载`pkg install`对应软件包，二进制服务自行从可信渠道下载使用，并赋权（`chmod +x`）使用。
 - 所有脚本为 POSIX sh，兼容 Android `/system/bin/sh`
 - 玩机有风险，请自行备份数据。代码全公开，请自行检阅后按需刷入
+
+## Star History
+若你觉得好用，欢迎给仓库来个 Star ⭐，你的支持是更新维护的最大动力~
+
+<div align="center">
+<img src="docs/public/images/thanks_star.gif" alt="感谢 Star" width="120" />
+
+[![Star History Chart](https://api.star-history.com/svg?repos=LimpidMo/SvcHub&type=Date)](https://star-history.com/#LimpidMo/SvcHub&Date)
+
+</div>
 
 ## 许可证
 

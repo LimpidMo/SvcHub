@@ -37,12 +37,16 @@ chmod +x ./memos
 
 - **About**: a local AI gateway for centrally managing and seamlessly switching the underlying models of various AI agents, with plugin and auto check-in support.
 - **Download**: [yetone/magpie](https://github.com/yetone/magpie). Get the latest `magpie-cli-android-arm64`. No extraction needed.
-  - If you need the plugin service, which requires bun, download the latest `bun-linux-aarch64.zip` from [oven-sh/bun](https://github.com/oven-sh/bun) and put the extracted `bun` in the same folder as magpie
+  - The plugin service requires bun: install it from the Runtime tab of the resource downloads page, or download the latest `bun-linux-aarch64.zip` from [oven-sh/bun](https://github.com/oven-sh/bun) and put the extracted `bun` in the magpie folder
 - **Name**: `magpie`
 - **Port**: `3430`
 - **Service command**:
 
 ```shell
+# uses bun installed from the Runtime tab of the resource downloads page (under the service directory bin) by default
+export MAGPIE_BUN="$PWD/bin/bun"
+# if you manually downloaded bun into the magpie folder, comment out the line above and uncomment the line below
+#export MAGPIE_BUN="$PWD/magpie/bun"
 cd magpie
 chmod +x ./magpie-cli-android-arm64
 # set environment variables (write the config into the current folder)
@@ -51,9 +55,8 @@ export XDG_CONFIG_HOME=$PWD/.config
 export XDG_DATA_HOME=$PWD/.local/share
 export XDG_CACHE_HOME=$PWD/.cache
 export MAGPIE_WEB_KEY="your-16-char-web-login-password"
-# keep these two lines only if you need bun for plugins
-chmod +x ./bun
-export MAGPIE_BUN="$PWD/bun"
+# uncomment when using a manually downloaded bun
+#chmod +x ./bun
 # for LAN use add --lan and configure the certificate yourself
 ./magpie-cli-android-arm64 web --no-open
 ```
@@ -107,6 +110,7 @@ chmod +x ./mihomo
 ```shell
 # if update checks fail, try Termux's CA certificate
 export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
+# comment out the next line when using ffmpeg installed from the resource downloads page; keep it for manually extracted ffmpeg
 export PATH=$PWD
 cd stash
 chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
@@ -122,6 +126,8 @@ chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
 - **Service command**:
 
 ```shell
+# use Termux's CA certificate to fix backups, update checks and related issues
+export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 cd fast-note-sync-service
 chmod +x ./fast-note-sync-service
 ./fast-note-sync-service run

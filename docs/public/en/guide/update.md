@@ -18,9 +18,9 @@ Auto update and linked services are off by default in these configs. After impor
 |---|---|---|
 | `name` | Yes | Entry name, `A-Z a-z 0-9 . _ -` only; also used to match the linked service |
 | `repo` | Yes | GitHub repository as `owner/repo` |
-| `asset` | Yes | Release asset filename; supports `{ver}` (version without leading v) and `{tag}` (full tag) |
+| `asset` | Yes | Release asset filename; supports `{ver}` (version without leading v), `{tag}` (full tag) and `{*}` wildcard |
 | `target` | Yes | Target file path relative to the service directory (e.g. `./memos/memos`); must not start with `/` or contain `..` |
-| `mode` | No | Extraction mode: `file` for a single file from the archive (default), `dir` to extract into the target's folder, `raw` when the download is the binary itself |
+| `mode` | No | Extraction mode: `unzip` extracts into the target's folder (default), `raw` when the download is the binary itself; legacy `file`/`dir` entries are treated as `unzip` |
 | `svc` | No | Linked binary service name; it is stopped, started and probed during updates; leave empty to replace files only |
 | `vercmd` | No | Version query **argument** (e.g. `--version`; the actual command is `<target> <vercmd>`); leave empty to try common ones |
 | `auto` | No | `true` updates automatically when a new version is found; defaults to `false` |
@@ -37,7 +37,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
   "repo": "usememos/memos",
   "asset": "memos_{ver}_linux_arm64.tar.gz",
   "target": "./memos/memos",
-  "mode": "file",
+  "mode": "unzip",
   "svc": "memos",
   "vercmd": "--version",
   "auto": false
@@ -52,7 +52,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
   "repo": "rustdesk/rustdesk-server",
   "asset": "rustdesk-server-linux-arm64v8.zip",
   "target": "./rustdesk-server/hbbr",
-  "mode": "dir",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "--version",
   "auto": false
@@ -67,7 +67,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
   "repo": "EasyTier/EasyTier",
   "asset": "easytier-linux-aarch64-v{ver}.zip",
   "target": "./easytier/easytier-core",
-  "mode": "dir",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "--version",
   "auto": false
@@ -82,7 +82,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
   "repo": "stashapp/stash",
   "asset": "stash-linux-arm64v8",
   "target": "./stash/stash",
-  "mode": "file",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "--version",
   "auto": false
@@ -112,7 +112,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
   "repo": "MetaCubeX/mihomo",
   "asset": "mihomo-android-arm64-v8-v{ver}.gz",
   "target": "./mihomo/mihomo",
-  "mode": "file",
+  "mode": "unzip",
   "svc": "",
   "vercmd": "-v",
   "auto": false
@@ -130,7 +130,7 @@ Import everything at once:
     "repo": "usememos/memos",
     "asset": "memos_{ver}_linux_arm64.tar.gz",
     "target": "./memos/memos",
-    "mode": "file",
+    "mode": "unzip",
     "svc": "memos",
     "vercmd": "--version",
     "auto": false
@@ -140,7 +140,7 @@ Import everything at once:
     "repo": "rustdesk/rustdesk-server",
     "asset": "rustdesk-server-linux-arm64v8.zip",
     "target": "./rustdesk-server/hbbr",
-    "mode": "dir",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "--version",
     "auto": false
@@ -150,7 +150,7 @@ Import everything at once:
     "repo": "EasyTier/EasyTier",
     "asset": "easytier-linux-aarch64-v{ver}.zip",
     "target": "./easytier/easytier-core",
-    "mode": "dir",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "--version",
     "auto": false
@@ -160,7 +160,7 @@ Import everything at once:
     "repo": "stashapp/stash",
     "asset": "stash-linux-arm64v8",
     "target": "./stash/stash",
-    "mode": "file",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "",
     "auto": false
@@ -170,7 +170,7 @@ Import everything at once:
     "repo": "MetaCubeX/mihomo",
     "asset": "mihomo-android-arm64-v8-v{ver}.gz",
     "target": "./mihomo/mihomo",
-    "mode": "file",
+    "mode": "unzip",
     "svc": "",
     "vercmd": "-v",
     "auto": false
