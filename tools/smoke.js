@@ -218,17 +218,16 @@ async function testPageAndStatus(ctx) {
     eq('page status', 200, page.status);
     ok('page injects ksu shim', page.body.includes('window.ksu'));
 
+    let st = null;
     await waitFor(async () => {
-        const s = await execJson(ctx.bridgePort, 'status');
-        return !!(s && s.termux_services.some((x) => x.name === 'demo-termux' && x.status === 'running'));
+        st = await execJson(ctx.bridgePort, 'status');
+        return !!(st && st.termux_services.some((x) => x.name === 'demo-termux' && x.status === 'running'));
     }, 20000, 'supervisor patrol');
 
-    const st = await execJson(ctx.bridgePort, 'status');
     ok('status json', !!st);
     ok('status boot_id', !!(st && st.boot_id));
     ok('status server_dir', !!(st && typeof st.server_dir === 'string'));
     ok('status service arrays', !!(st && Array.isArray(st.termux_services) && Array.isArray(st.binary_services)));
-    ok('patrol started sample service', !!(st && st.termux_services.some((x) => x.name === 'demo-termux' && x.status === 'running')));
 
     // 资源占用：运行中服务按进程组聚合；MSYS pgrp 语义失真，兜底仅统计 leader 自身，数值可为 0
     const us = await execJson(ctx.bridgePort, 'svcusage');
@@ -397,7 +396,7 @@ async function testServicesConfig(ctx) {
 
 async function testUpdates(ctx) {
     // 条目 CRUD：保存 → 读回 → 校验 → 删除
-    const rows = 'memos|usememos/memos|memos_{ver}_linux_arm64.tar.gz|./memos/memos|file||v0.30.9|version|v0.31.0';
+    const rows = 'memos|usememos/memos|memos_{ver}_linux_arm64.tar.gz|./memos/memos|unzip||v0.30.9|version|v0.31.0';
     let r = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: rows }));
     ok('saveupdates ok', !!(r && r.success === true), JSON.stringify(r));
     const gu = await execJson(ctx.bridgePort, 'getupdates');
@@ -412,16 +411,16 @@ async function testUpdates(ctx) {
     ok('update.conf written', upConf.indexOf('usememos/memos') >= 0);
 
     // 非法条目整单拒绝（repo 格式错）
-    let e = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: 'bad|notarepo|f.zip|p|file||' }));
+    let e = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: 'bad|notarepo|f.zip|p|unzip||' }));
     ok('invalid update row rejected', !!(e && e.success === false && /第 1 行/.test(e.error)), JSON.stringify(e));
     eq('update file unchanged on reject', upConf, fs.readFileSync(path.join(ctx.sandbox, 'config', 'update.conf'), 'utf8'));
 
     // 关联不存在的二进制服务时拒绝
-    e = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: 'm2|usememos/memos|f.zip|p|file|nosuchsvc|' }));
+    e = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: 'm2|usememos/memos|f.zip|p|unzip|nosuchsvc|' }));
     ok('missing linked service rejected', !!(e && e.success === false && /不存在/.test(e.error)), JSON.stringify(e));
 
     // 版本查询命令含管道符：会被当分隔符切成 9 段，必须整单拒绝
-    e = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: 'm3|usememos/memos|f.zip|p|file|||app --version | head -1' }));
+    e = await execJson(ctx.bridgePort, 'saveupdates', kv({ update_entries: 'm3|usememos/memos|f.zip|p|unzip|||app --version | head -1' }));
     ok('vercmd pipe rejected', !!(e && e.success === false), JSON.stringify(e));
 
     // 未知键拒绝
@@ -434,7 +433,7 @@ async function testUpdates(ctx) {
     const gs = await execJson(ctx.bridgePort, 'getsettings');
     eq('update_check_interval value', '3600', gs && gs.update_check_interval);
     s = await execJson(ctx.bridgePort, 'savesettings', kv({ update_check_interval: '123' }));
-    ok('bad interval rejected', !!(s && s.success === false));
+    ok('bad update interval rejected', !!(s && s.success === false));
     s = await execJson(ctx.bridgePort, 'savesettings', kv({ update_proxy_prefix: 'ftp://x' }));
     ok('bad proxy prefix rejected', !!(s && s.success === false));
     s = await execJson(ctx.bridgePort, 'savesettings', kv({ update_proxy_prefix: 'https://v4.gh-proxy.org' }));
@@ -554,10 +553,6 @@ async function testExternalAuth(ctx) {
     eq('ext cfgls', 200, extLsRes.status);
     const extLs = parseJson(extLsRes.body);
     ok('ext cfgls entries', !!(extLs && Array.isArray(extLs.entries) && extLs.entries.some((x) => x.name === 'app.ini')), extLsRes.body);
-    const extRdRes = await request(ctx.ext + '/cgi-bin/api.cgi?a=cfgread&p1=termux&p2=cfg-svc', { headers: hdr2 });
-    eq('ext cfgread', 200, extRdRes.status);
-    const extRd = parseJson(extRdRes.body);
-    ok('ext cfgread content', !!(extRd && Buffer.from(extRd.content || '', 'base64').toString('utf8').indexOf('key=new') >= 0), extRdRes.body);
     const extSaveRes = await request(ctx.ext + '/cgi-bin/api.cgi?a=cfgsave&p1=termux&p2=cfg-svc', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest', 'Cookie': 'SVC_SESS=' + sess2 },

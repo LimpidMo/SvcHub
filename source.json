@@ -19,7 +19,7 @@
   {
     "name": "magpie",
     "author": "yetone",
-    "desc": "本地 AI 网关，集中管理和切换各类 AI Agent 的底层模型",
+    "desc": "本地 AI 网关，智能路由与 AI Agent 模型切换",
     "repo": "yetone/magpie",
     "asset": "magpie-cli-android-arm64",
     "mode": "raw",
@@ -28,7 +28,7 @@
       "name": "magpie",
       "port": "3430",
       "auto": true,
-      "cmd": "cd magpie\nchmod +x ./magpie-cli-android-arm64\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\nif command -v bun >/dev/null 2>&1; then export MAGPIE_BUN=\"$(command -v bun)\"; fi\n./magpie-cli-android-arm64 web --no-open",
+      "cmd": "export MAGPIE_BUN=\"$PWD/bin/bun\"\n# 手动下载bun解压放入magpie文件夹的注释掉上行取消注释下行\n#export MAGPIE_BUN=\"$PWD/magpie/bun\"\ncd magpie\nchmod +x ./magpie-cli-android-arm64\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\n./magpie-cli-android-arm64 web --no-open",
       "cfg": "",
       "end": ""
     }
@@ -36,7 +36,7 @@
   {
     "name": "wb2api",
     "author": "misakano7545",
-    "desc": "把 WorkBuddy 账号包装为 OpenAI 兼容 API 的多账号网关",
+    "desc": "WorkBuddy 多账号 OpenAI 兼容 API 网关",
     "repo": "misakano7545/workbuddy2api-panel",
     "asset": "wb2api-panel-{*}-linux-arm64.zip",
     "mode": "unzip",
@@ -70,7 +70,7 @@
   {
     "name": "stash",
     "author": "stashapp",
-    "desc": "本地媒体内容管理服务器，支持缩略图、视频预览、整理与元数据刮削",
+    "desc": "本地媒体管理服务器，支持视频预览与元数据刮削",
     "repo": "stashapp/stash",
     "asset": "stash-linux-arm64v8",
     "mode": "raw",
@@ -79,7 +79,7 @@
       "name": "stash",
       "port": "9999",
       "auto": true,
-      "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\nexport PATH=$PWD\ncd stash\nchmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe\n./stash-linux-arm64v8",
+      "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\n# 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留\nexport PATH=$PWD\ncd stash\nchmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe\n./stash-linux-arm64v8",
       "cfg": "",
       "end": ""
     }
@@ -87,7 +87,7 @@
   {
     "name": "fast-note-sync-service",
     "author": "haierkeys",
-    "desc": "Obsidian Fast Note Sync 插件的私有部署同步服务端",
+    "desc": "Obsidian Fast Note Sync 同步服务端",
     "repo": "haierkeys/fast-note-sync-service",
     "asset": "fast-note-sync-service-{ver}-linux-arm64.tar.gz",
     "mode": "unzip",
@@ -96,7 +96,7 @@
       "name": "fast-note-sync-service",
       "port": "9000",
       "auto": true,
-      "cmd": "cd fast-note-sync-service\nchmod +x ./fast-note-sync-service\n./fast-note-sync-service run",
+      "cmd": "# 使用 Termux 的CA证书解决备份、更新检查等问题\nexport SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\ncd fast-note-sync-service\nchmod +x ./fast-note-sync-service\n./fast-note-sync-service run",
       "cfg": "",
       "end": ""
     }
@@ -121,7 +121,7 @@
   {
     "name": "syncthing",
     "author": "syncthing",
-    "desc": "开源多端文件实时同步，P2P 直连、无需公网 IP，自带 Web 管理界面",
+    "desc": "开源多端文件同步，P2P 直连无需公网 IP",
     "repo": "syncthing/syncthing",
     "asset": "syncthing-linux-arm64-v{ver}.tar.gz",
     "mode": "unzip",
@@ -172,7 +172,7 @@
   {
     "name": "ddns-go",
     "author": "jeessy2",
-    "desc": "自动把动态公网 IP 更新到域名解析记录，支持阿里云、腾讯云、Cloudflare 等多家服务商",
+    "desc": "动态域名解析，自动更新动态 IP 到多家服务商",
     "repo": "jeessy2/ddns-go",
     "asset": "ddns-go_{ver}_linux_arm64.tar.gz",
     "mode": "unzip",
@@ -189,7 +189,7 @@
   {
     "name": "beszel",
     "author": "henrygd",
-    "desc": "极轻量的服务器监控面板，支持 CPU/内存/磁盘/网络监控与多机 agent",
+    "desc": "轻量服务器监控面板，支持多机 agent 与告警",
     "repo": "henrygd/beszel",
     "asset": "beszel_linux_arm64.tar.gz",
     "mode": "unzip",
@@ -206,7 +206,7 @@
   {
     "name": "aria2-next",
     "author": "AnInsomniacy",
-    "desc": "aria2 的现代化重制版，支持 HTTP(S)、SFTP、BitTorrent、ED2K、Metalink、HLS/DASH",
+    "desc": "aria2 重制版，支持 HTTP/BT/ED2K 下载",
     "repo": "AnInsomniacy/aria2-next",
     "asset": "aria2-next-{ver}-android-arm64",
     "mode": "raw",
@@ -223,7 +223,7 @@
   {
     "name": "opentodo",
     "author": "OpenTodoApp",
-    "desc": "开源、本地优先的任务管理服务端，单 Go 二进制内置 Web 应用",
+    "desc": "本地优先的开源任务管理服务端，自带 Web 应用",
     "repo": "OpenTodoApp/OpenTodo",
     "asset": "opentodo-linux-arm64",
     "mode": "raw",

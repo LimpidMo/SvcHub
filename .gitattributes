@@ -17,6 +17,8 @@ AGENTS.md export-ignore
 CHANGELOG.md export-ignore
 LICENSE export-ignore
 module.yaml export-ignore
+source.json export-ignore
+runtime.json export-ignore
 .gitignore export-ignore
 .gitattributes export-ignore
 .github export-ignore

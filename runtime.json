@@ -2,7 +2,7 @@
   {
     "name": "bun",
     "author": "oven-sh",
-    "desc": "高性能 JavaScript / TypeScript 运行时、打包器与测试工具",
+    "desc": "高性能 JS/TS 运行时、打包与测试工具",
     "source": "github",
     "repo": "oven-sh/bun",
     "asset": "bun-linux-aarch64-android.zip",
