@@ -251,6 +251,8 @@
         .usage-stat { font-size: 12px; color: var(--muted); font-weight: 400; white-space: nowrap; }
         .binlist-modal { width: 92%; max-width: 560px; }
         .binlist-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .binlist-tabs { display: flex; gap: 8px; padding: 10px 16px 0; }
+        .binlist-tabs .btn { flex: 1; }
         .binlist-search { padding: 10px 16px 0; }
         #binlist-body { padding: 0; }
         #binlist-body .item-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -784,8 +786,12 @@
                     <button class="icon-btn" onclick="closeBinListModal()" data-icon="close" data-i18n-attr="title:debug.close,aria-label:debug.close"></button>
                 </div>
             </div>
+            <div class="binlist-tabs">
+                <button type="button" class="btn btn-md btn-primary" id="binlist-tab-service" onclick="setBinListTab('service')" data-i18n="binList.tabService">服务</button>
+                <button type="button" class="btn btn-md" id="binlist-tab-runtime" onclick="setBinListTab('runtime')" data-i18n="binList.tabRuntime">运行环境</button>
+            </div>
             <div class="binlist-search">
-                <input type="text" class="form-input" id="binlist-search" oninput="setBinListSearch(this.value)" placeholder="搜索服务名或描述" data-i18n-attr="placeholder:ph.binListSearch" autocomplete="off">
+                <input type="text" class="form-input" id="binlist-search" oninput="setBinListSearch(this.value)" placeholder="搜索名称或描述" data-i18n-attr="placeholder:ph.binListSearch" autocomplete="off">
             </div>
             <div class="modal-bd" id="binlist-body"><div class="empty" data-i18n="empty.loading">加载中...</div></div>
         </div>
@@ -799,9 +805,10 @@
             </div>
             <div class="modal-bd">
                 <ol class="bin-tip-list">
-                    <li data-i18n="binTip.line1">下载前可自行打开仓库核对是否为可信来源！</li>
-                    <li data-i18n="binTip.line2">GitHub 代理加速地址使用同二进制更新的前缀，可前往设置</li>
-                    <li data-i18n="binTip.line3">本二进制资源市场仅下载服务主体，扩展部分可参考项目文档站或自行下载</li>
+                    <li data-i18n="binTip.line1">下载前请自行打开仓库核对是否为可信来源，确认后再操作！</li>
+                    <li data-i18n="binTip.line2">GitHub 代理加速地址与二进制更新共用同一前缀，可前往设置修改</li>
+                    <li data-i18n="binTip.line3">本资源市场仅提供服务主体；扩展部分或运行环境可前往「运行环境」栏下载，也可参考项目文档站或自行下载</li>
+                    <li data-i18n="binTip.line4">运行环境下载后默认加入二进制服务的 PATH（Termux 服务不注入），也可在启动命令开头用 $PWD/bin/xxx 直接调用</li>
                 </ol>
             </div>
         </div>
@@ -1053,6 +1060,7 @@
         // 删除服务的后台落盘任务：未完成时禁用再次删除，防并发写穿（保存是串行的）
         let deleteInFlight = null;
         let pendingBinDownload = '';
+        let pendingBinRemove = null;
         // 已提交但后台尚未落盘的服务名：状态页刷新时过滤掉，避免看到"已删却还在"的旧行
         const pendingDeleted = new Set();
         // 确认弹窗当前语义：delete 删服务 / clear 清日志 / cfgUnsaved 丢弃配置修改（语言切换时按此重刷文案）
@@ -1201,18 +1209,25 @@
                 'hint.tokenDays': '{d} 天内活跃有效',
                 'btn.copy': '复制', 'btn.show': '显示', 'btn.hide': '隐藏', 'btn.clearPick': '清空选择',
                 'btn.open': '打开', 'btn.start': '启动', 'btn.stop': '停止', 'btn.restart': '重启',
-                'btn.binList': '下载二进制资源', 'btn.download': '下载', 'btn.repo': '打开仓库', 'btn.copyCmd': '复制启动命令', 'btn.binTip': '提示',
+                'btn.binList': '资源下载', 'btn.download': '下载', 'btn.repo': '打开仓库', 'btn.copyCmd': '复制导入命令', 'btn.binTip': '提示',
                 'title.binListSort': '排序方式',
                 'binList.title': '资源下载', 'binList.empty': '暂无资源', 'binList.fail': '获取资源列表失败',
+                'binList.tabService': '服务', 'binList.tabRuntime': '运行环境',
                 'toast.binListTimeoutCache': '远程资源清单访问超时，使用缓存列表',
                 'binList.noMatch': '没有匹配的资源',
                 'binTip.title': '提示',
-                'binTip.line1': '下载前可自行打开仓库核对是否为可信来源！',
-                'binTip.line2': 'GitHub 代理加速地址使用同二进制更新的前缀，可前往设置',
-                'binTip.line3': '本二进制资源市场仅下载服务主体，扩展部分可参考项目文档站或自行下载',
-                'ph.binListSearch': '搜索服务名或描述',
+                'binTip.line1': '下载前请自行打开仓库核对是否为可信来源，确认后再操作！',
+                'binTip.line2': 'GitHub 代理加速地址与二进制更新共用同一前缀，可前往设置修改',
+                'binTip.line3': '本资源市场仅提供服务主体；扩展部分或运行环境可前往「运行环境」栏下载，也可参考项目文档站或自行下载',
+                'binTip.line4': '运行环境下载后默认加入二进制服务的 PATH（Termux 服务不注入），也可在启动命令开头用 $PWD/bin/xxx 直接调用',
+                'ph.binListSearch': '搜索名称或描述',
                 'confirm.binTitle': '确认下载', 'confirm.binBtn': '继续下载',
                 'confirm.binMsg': '目录 <strong>{name}</strong> 已存在，继续下载将覆盖同名文件（其他文件保留），确定继续吗？',
+                'confirm.binRemoveRuntimeTitle': '确认删除运行环境',
+                'confirm.binRemoveRuntimeMsg': '确定删除运行环境 <strong>{name}</strong> 吗？将删除运行环境目录和可调用命令，依赖它的服务需重新下载后才能使用。',
+                'confirm.binRemoveServiceTitle': '确认删除服务',
+                'confirm.binRemoveServiceMsg': '确定删除服务目录 <strong>{name}</strong> 吗？目录内的配置和数据会一起删除，服务列表中的配置保留；运行中的服务需先停止。',
+                'binList.removeFail': '删除失败', 'toast.binRemoved': '已删除',
                 'binList.downloadFail': '下载启动失败', 'binList.stopFail': '停止下载失败',
                 'binList.sortDefault': '默认排序', 'binList.sortAlpha': '字母顺序',
                 'btn.termuxRun': '以termux运行', 'btn.run': '运行', 'btn.stopcmd': '收尾命令',
@@ -1328,7 +1343,7 @@
                 'ph.loginPw': '外部访问密码', 'ph.loginToken': 'Token',
                 'toast.saving': '保存中...', 'toast.saved': '已保存', 'toast.saveFail': '保存失败', 'toast.langSaveFail': '语言保存失败，后台日志暂不切换',
                 'toast.refreshing': '刷新中...', 'toast.refreshed': '已刷新', 'toast.refreshFail': '刷新失败',
-                'toast.parseFail': '解析失败，请重试', 'toast.copied': '已复制', 'toast.binCmdCopied': '已复制启动命令，可添加导入', 'toast.copyFail': '复制失败',
+                'toast.parseFail': '解析失败，请重试', 'toast.copied': '已复制', 'toast.binCmdCopied': '已复制导入命令，可在添加服务中导入', 'toast.copyFail': '复制失败',
                 'toast.copyDebug': '已复制调试日志', 'toast.opFail': '操作失败', 'toast.opFailDebug': '操作失败，请查看调试信息',
                 'toast.on': '已开启', 'toast.off': '已关闭', 'toast.logging': '登录中...', 'toast.loginOk': '登录成功',
                 'toast.autoRefresh': '自动刷新中', 'toast.logCleared': '已清空', 'toast.logClearFail': '清空失败',
@@ -1386,18 +1401,25 @@
                 'btn.token': 'Token', 'btn.tokenDays': 'Token ({d}d)', 'btn.copy': 'Copy', 'btn.show': 'Show', 'btn.hide': 'Hide',
                 'hint.tokenDays': 'Active within {d}d',
                 'btn.clearPick': 'Clear', 'btn.open': 'Open', 'btn.start': 'Start', 'btn.stop': 'Stop',
-                'btn.binList': 'Download binaries', 'btn.download': 'Download', 'btn.repo': 'Open repository', 'btn.copyCmd': 'Copy start command', 'btn.binTip': 'Tips',
+                'btn.binList': 'Resource Downloads', 'btn.download': 'Download', 'btn.repo': 'Open repository', 'btn.copyCmd': 'Copy import JSON', 'btn.binTip': 'Tips',
                 'title.binListSort': 'Sort order',
                 'binList.title': 'Resource Downloads', 'binList.empty': 'No resources yet', 'binList.fail': 'Failed to load resource list',
+                'binList.tabService': 'Services', 'binList.tabRuntime': 'Runtimes',
                 'toast.binListTimeoutCache': 'Remote resource list timed out, using cached list',
                 'binList.noMatch': 'No matching resources',
                 'binTip.title': 'Tips',
-                'binTip.line1': 'Open the repository to verify the source is trustworthy before downloading!',
-                'binTip.line2': 'The GitHub proxy prefix is shared with binary updates; you can change it in Settings',
-                'binTip.line3': 'This binary resource market only downloads the service core; for extensions, refer to the project docs or download them yourself',
+                'binTip.line1': 'Open the repository to verify the source is trustworthy before downloading, then proceed.',
+                'binTip.line2': 'The GitHub proxy prefix is shared with binary updates; change it in Settings.',
+                'binTip.line3': 'This resource market only provides service binaries; for extensions or runtimes, check the Runtime tab, refer to the project docs, or download them yourself.',
+                'binTip.line4': 'Downloaded runtimes are added to the PATH of binary services (not Termux services); you can also call them with $PWD/bin/xxx at the start of a service command.',
                 'ph.binListSearch': 'Search name or description',
                 'confirm.binTitle': 'Confirm Download', 'confirm.binBtn': 'Continue',
                 'confirm.binMsg': 'Folder <strong>{name}</strong> already exists; continuing will overwrite files with the same name (other files are kept). Continue?',
+                'confirm.binRemoveRuntimeTitle': 'Confirm runtime removal',
+                'confirm.binRemoveRuntimeMsg': 'Remove runtime <strong>{name}</strong>? Its directory and command wrappers will be deleted; services using it will need to download it again.',
+                'confirm.binRemoveServiceTitle': 'Confirm service removal',
+                'confirm.binRemoveServiceMsg': 'Remove service directory <strong>{name}</strong>? Config and data inside will also be deleted; the service entry in the service list is kept. Stop a running service first.',
+                'binList.removeFail': 'Delete failed', 'toast.binRemoved': 'Deleted',
                 'binList.downloadFail': 'Failed to start download', 'binList.stopFail': 'Failed to stop download',
                 'binList.sortDefault': 'Default', 'binList.sortAlpha': 'A-Z',
                 'btn.restart': 'Restart', 'btn.termuxRun': 'Run as Termux', 'btn.run': 'Run',
@@ -1524,7 +1546,7 @@
                 'toast.saving': 'Saving...', 'toast.saved': 'Saved', 'toast.saveFail': 'Save failed', 'toast.langSaveFail': 'Language save failed, backend logs stay unchanged',
                 'toast.refreshing': 'Refreshing...', 'toast.refreshed': 'Refreshed',
                 'toast.refreshFail': 'Refresh failed', 'toast.parseFail': 'Parse failed, retry',
-                'toast.copied': 'Copied', 'toast.binCmdCopied': 'Start command copied, ready to add/import', 'toast.copyFail': 'Copy failed',
+                'toast.copied': 'Copied', 'toast.binCmdCopied': 'Import JSON copied; paste it into Add Service', 'toast.copyFail': 'Copy failed',
                 'toast.copyDebug': 'Debug log copied', 'toast.opFail': 'Operation failed',
                 'toast.opFailDebug': 'Operation failed, see debug info',
                 'toast.on': 'Enabled', 'toast.off': 'Disabled', 'toast.logging': 'Logging in...',
@@ -2609,6 +2631,11 @@
                     document.getElementById('confirm-title').textContent = t('confirm.binTitle');
                     document.getElementById('confirm-message').innerHTML = t('confirm.binMsg', { name: escapeHtml(pendingBinDownload) });
                     setIconBtn(document.getElementById('confirm-btn'), 'download', t('confirm.binBtn'));
+                } else if (confirmKind === 'binRemove' && pendingBinRemove) {
+                    const isRuntime = pendingBinRemove.kind === 'runtime';
+                    document.getElementById('confirm-title').textContent = t(isRuntime ? 'confirm.binRemoveRuntimeTitle' : 'confirm.binRemoveServiceTitle');
+                    document.getElementById('confirm-message').innerHTML = t(isRuntime ? 'confirm.binRemoveRuntimeMsg' : 'confirm.binRemoveServiceMsg', { name: escapeHtml(pendingBinRemove.name) });
+                    setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
                 } else {
                     document.getElementById('confirm-title').textContent = t('confirm.delTitle');
                     setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
@@ -3866,7 +3893,9 @@
         // —— 二进制资源列表：拉取 SvcHub 仓库 source.json，下载/解压到服务目录 ——
         let binListItems = [];
         let binListSeq = 0;
+        let binListTab = 'service';
         let binListRunningName = '';
+        let binListRunningKind = '';
         let binListSort = 'default';
         let binListSearch = '';
         let binListInstalled = new Set();
@@ -3921,10 +3950,57 @@
             return mode === 'unzip' || mode === 'raw';
         }
 
-        // 读取服务目录下已有目录，用于“已下载”标记（复用 cfgls，目录不存在时按空处理）
+        function isValidRuntimeItem(it) {
+            if (!it || typeof it !== 'object') return false;
+            const name = String(it.name || '').trim();
+            const source = String(it.source || 'github').trim() || 'github';
+            const mode = String(it.mode || 'unzip').trim() || 'unzip';
+            if (!/^[A-Za-z0-9._-]+$/.test(name) || name === '.' || name === '..' || name.length > 64) return false;
+            if (mode !== 'unzip' && mode !== 'raw') return false;
+            if (!Array.isArray(it.bins) || !it.bins.length) return false;
+            for (const b of it.bins) {
+                const rel = String(b || '').trim();
+                if (!rel || rel.length > 256 || /[^A-Za-z0-9._/-]/.test(rel)) return false;
+                if (rel.startsWith('/') || rel.includes('//') || rel.includes('\\')) return false;
+                if (rel.split('/').some(x => x === '.' || x === '..')) return false;
+                const base = rel.split('/').pop();
+                if (!/^[A-Za-z0-9._+-]+$/.test(base)) return false;
+            }
+            if (source === 'url') return /^https:\/\//.test(String(it.url || '').trim());
+            if (source !== 'github') return false;
+            const repo = String(it.repo || '').trim();
+            const asset = String(it.asset || '').trim();
+            if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) return false;
+            if (!asset || asset.length > 256 || /[^A-Za-z0-9._+{},*-]/.test(asset)) return false;
+            const rest = asset.replace(/\{ver\}|\{tag\}|\{\*\}/g, '');
+            return !/[{}*]/.test(rest);
+        }
+
+        function updateBinListTabs() {
+            const isRuntime = binListTab === 'runtime';
+            const svc = document.getElementById('binlist-tab-service');
+            const rt = document.getElementById('binlist-tab-runtime');
+            if (svc) svc.classList.toggle('btn-primary', !isRuntime);
+            if (rt) rt.classList.toggle('btn-primary', isRuntime);
+        }
+
+        function setBinListTab(kind) {
+            const target = kind === 'runtime' ? 'runtime' : 'service';
+            if (target === binListTab) return;
+            binListTab = target;
+            binListItems = [];
+            binListInstalled = new Set();
+            updateBinListTabs();
+            loadBinListTab();
+        }
+
+        // 读取目标目录下已有目录：服务看 SERVER_DIR，运行环境看 SERVER_DIR/runtime（目录不存在按空）
         async function loadBinInstalled() {
+            const kind = binListTab;
             const set = new Set();
-            const r = await invoke('cfgls binary');
+            const sub = kind === 'runtime' ? 'cfgls binary ' + toB64('runtime') : 'cfgls binary';
+            const r = await invoke(sub);
+            if (kind !== binListTab) return set;
             if (r.errno === 0 && r.stdout) {
                 try {
                     const d = JSON.parse(r.stdout);
@@ -3941,13 +4017,15 @@
         async function syncBinListStatus() {
             const r = await invoke('bindlstatus');
             if (r.errno !== 0 || !r.stdout) return;
-            let running = false, name = '';
+            let running = false, name = '', kind = 'service';
             try {
                 const d = JSON.parse(r.stdout);
                 running = !!d.running;
                 name = d.name ? String(d.name) : '';
+                kind = d.kind === 'runtime' ? 'runtime' : 'service';
             } catch (e) { return; }
             binListRunningName = running ? name : '';
+            binListRunningKind = running ? kind : '';
             if (running) startBinListPoll(); else stopBinListPoll();
         }
 
@@ -3955,25 +4033,32 @@
             if (!binListPollTimer) return;
             const r = await invoke('bindlstatus');
             if (r.errno !== 0 || !r.stdout) return; // 单次查询失败保持当前态，下轮再问
-            let running = false, name = '';
+            let running = false, name = '', kind = 'service';
             try {
                 const d = JSON.parse(r.stdout);
                 running = !!d.running;
                 name = d.name ? String(d.name) : '';
+                kind = d.kind === 'runtime' ? 'runtime' : 'service';
             } catch (e) { return; }
             if (running) {
-                if (name !== binListRunningName) { binListRunningName = name; renderBinList(); }
+                if (name !== binListRunningName || kind !== binListRunningKind) {
+                    binListRunningName = name;
+                    binListRunningKind = kind;
+                    renderBinList();
+                }
                 return;
             }
             stopBinListPoll();
             binListRunningName = '';
+            binListRunningKind = '';
             if (document.getElementById('modal-binlist').classList.contains('show')) await loadBinInstalled();
             renderBinList();
         }
 
-        async function openBinListModal() {
+        async function loadBinListTab() {
             if (!backendReady()) { toast(t('toast.notInit'), true); return; }
             const seq = ++binListSeq;
+            const kind = binListTab;
             const body = document.getElementById('binlist-body');
             const sortSel = document.getElementById('binlist-sort');
             const searchEl = document.getElementById('binlist-search');
@@ -3983,9 +4068,9 @@
             showAnyModal('modal-binlist');
             // 先让弹窗和加载态完成一次绘制：管理器通道 exec 为同步调用，直接请求会卡住 UI
             await new Promise(resolve => setTimeout(resolve, 50));
-            if (seq !== binListSeq) return;
-            const r = await invoke('binlist');
-            if (seq !== binListSeq) return;
+            if (seq !== binListSeq || kind !== binListTab) return;
+            const r = await invoke(kind === 'runtime' ? 'binlist runtime' : 'binlist');
+            if (seq !== binListSeq || kind !== binListTab) return;
             if (r.errno === 401 || r.errno === 404) return; // 已弹登录页
             let list = null;
             if (r.errno === 0 && r.stdout) {
@@ -4004,12 +4089,19 @@
                 body.innerHTML = '<div class="empty">' + escapeHtml(binListFailText(r)) + '</div>';
                 return;
             }
-            binListItems = list.filter(isValidBinListItem);
+            binListItems = list.filter(kind === 'runtime' ? isValidRuntimeItem : isValidBinListItem);
             renderBinList();
             await loadBinInstalled();
+            if (seq !== binListSeq || kind !== binListTab) return;
             await syncBinListStatus();
-            if (seq !== binListSeq) return;
+            if (seq !== binListSeq || kind !== binListTab) return;
             renderBinList();
+        }
+
+        async function openBinListModal() {
+            if (!backendReady()) { toast(t('toast.notInit'), true); return; }
+            updateBinListTabs();
+            await loadBinListTab();
         }
 
         function setBinListSort(v) {
@@ -4050,18 +4142,19 @@
                 const authorHtml = author
                     ? `<span class="item-author" title="${escapeHtml(author)}">${ICONS.user}<span class="item-author-name">${escapeHtml(author)}</span></span>`
                     : '';
-                const cmd = typeof it.cmd === 'string' ? it.cmd : '';
+                const imp = binItemImport(it);
                 const repo = String(it.repo || '').trim();
                 const repoLabel = escapeHtml(t('btn.repo'));
-                const repoBtn = httpMode
+                const repoBtn = !repo ? '' : (httpMode
                     ? `<a class="icon-btn btn-open btn-wide" title="${repoLabel}" aria-label="${repoLabel}" href="https://github.com/${escapeHtml(repo)}" target="_blank" rel="noopener">${ICONS.open}</a>`
-                    : iconBtn('open', 'btn-open btn-wide', `openBinRepo(${i})`, 'btn.repo');
-                const dl = binListRunningName === name
+                    : iconBtn('open', 'btn-open btn-wide', `openBinRepo(${i})`, 'btn.repo'));
+                const isRunning = binListRunningName === name && binListRunningKind === binListTab;
+                const dl = isRunning
                     ? iconBtn('pause', 'btn-wide', 'stopBinDownload()', 'btn.pause')
                     : (binListInstalled.has(name)
-                        ? iconBtn('check', 'btn-ok btn-wide', `downloadBin(${i})`, 'btn.download')
+                        ? iconBtn('delete', 'btn-danger btn-wide', `confirmBinRemove(${i})`, 'btn.delete')
                         : iconBtn('download', 'btn-black btn-wide', `downloadBin(${i})`, 'btn.download'));
-                const cp = cmd ? iconBtn('copy', 'btn-wide', `copyBinCmd(${i})`, 'btn.copyCmd') : '';
+                const cp = imp && binListTab === 'service' ? iconBtn('copy', 'btn-wide', `copyBinCmd(${i})`, 'btn.copyCmd') : '';
                 return `
                 <div class="item" style="cursor:default;">
                     <div class="item-info">
@@ -4092,18 +4185,21 @@
             await openRepoAction(String(it.repo || '').trim());
         }
 
-        async function startBinDownload(name) {
+        async function startBinDownload(name, kind) {
             if (binListRunningName) { toast(t('toast.taskBusy'), true); return; }
-            const r = await invoke('bindownload ' + sq(name));
+            const taskKind = kind === 'runtime' ? 'runtime' : 'service';
+            const r = await invoke('bindownload ' + sq(name) + ' ' + taskKind);
             if (!parseSuccess(r)) { toastRunError(r, t('binList.downloadFail')); return; }
             binListRunningName = name;
+            binListRunningKind = taskKind;
             renderBinList();
             toast(t('toast.downloadStarted'));
             showLog('bindl');
             startBinListPoll();
         }
 
-        function openBinDownloadConfirm(name) {
+        function openBinDownloadConfirm(name, kind) {
+            const taskKind = kind === 'runtime' ? 'runtime' : 'service';
             pendingBinDownload = name;
             confirmKind = 'binDownload';
             document.getElementById('confirm-title').textContent = t('confirm.binTitle');
@@ -4112,7 +4208,7 @@
             showAnyModal('modal-confirm');
             confirmCallback = async () => {
                 closeConfirm();
-                await startBinDownload(name);
+                await startBinDownload(name, taskKind);
             };
         }
 
@@ -4120,14 +4216,38 @@
             const it = binListItems[i];
             if (!it) return;
             if (binListRunningName) { toast(t('toast.taskBusy'), true); return; }
+            const kind = binListTab;
             const name = String(it.name || '').trim();
-            const r = await invoke('bincheck ' + sq(name));
+            const r = await invoke('bincheck ' + sq(name) + ' ' + kind);
             let info = null;
             if (r.errno === 0 && r.stdout) {
                 try { info = JSON.parse(r.stdout); } catch (e) { info = null; }
             }
-            if (info && info.exists) { openBinDownloadConfirm(name); return; }
-            await startBinDownload(name);
+            if (info && info.exists) { openBinDownloadConfirm(name, kind); return; }
+            await startBinDownload(name, kind);
+        }
+
+        function confirmBinRemove(i) {
+            const it = binListItems[i];
+            if (!it) return;
+            if (binListRunningName) { toast(t('toast.taskBusy'), true); return; }
+            const name = String(it.name || '').trim();
+            const kind = binListTab === 'runtime' ? 'runtime' : 'service';
+            pendingBinRemove = { name, kind };
+            confirmKind = 'binRemove';
+            const isRuntime = kind === 'runtime';
+            document.getElementById('confirm-title').textContent = t(isRuntime ? 'confirm.binRemoveRuntimeTitle' : 'confirm.binRemoveServiceTitle');
+            document.getElementById('confirm-message').innerHTML = t(isRuntime ? 'confirm.binRemoveRuntimeMsg' : 'confirm.binRemoveServiceMsg', { name: escapeHtml(name) });
+            setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));
+            showAnyModal('modal-confirm');
+            confirmCallback = async () => {
+                closeConfirm();
+                const r = await invoke('binremove ' + sq(name) + ' ' + kind);
+                if (!parseSuccess(r)) { toastRunError(r, t('binList.removeFail')); return; }
+                toast(t('toast.binRemoved'));
+                await loadBinInstalled();
+                renderBinList();
+            };
         }
 
         async function stopBinDownload() {
@@ -4136,10 +4256,21 @@
             else toastRunError(r, t('binList.stopFail'));
         }
 
+        function binItemImport(it) {
+            if (!it) return null;
+            if (it.import && (typeof it.import === 'object' || typeof it.import === 'string')) return it.import;
+            if (!it.cmd) return null;
+            return {
+                kind: 'binary', name: String(it.name || ''), port: String(it.port || ''),
+                auto: true, cmd: String(it.cmd || ''), cfg: '', end: ''
+            };
+        }
+
         function copyBinCmd(i) {
-            const it = binListItems[i];
-            if (!it || typeof it.cmd !== 'string' || !it.cmd) return;
-            copyText(it.cmd, () => toast(t('toast.binCmdCopied')));
+            const imp = binItemImport(binListItems[i]);
+            if (!imp) return;
+            const text = typeof imp === 'string' ? imp : JSON.stringify(imp, null, 2);
+            copyText(text, () => toast(t('toast.binCmdCopied')));
         }
 
         // 采样期间占位骨架：行数对齐当前运行中服务数（statusData 未加载时兜底 3 行）
@@ -4262,6 +4393,7 @@
             hideAnyModal('modal-confirm');
             confirmCallback = null;
             pendingBinDownload = '';
+            pendingBinRemove = null;
             // 恢复删除弹窗默认文案，防止清空日志的确认文案残留
             document.getElementById('confirm-title').textContent = t('confirm.delTitle');
             setIconBtn(document.getElementById('confirm-btn'), 'delete', t('confirm.delBtn'));

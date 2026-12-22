@@ -6,7 +6,15 @@
     "repo": "usememos/memos",
     "asset": "memos_{ver}_linux_arm64.tar.gz",
     "mode": "unzip",
-    "cmd": "cd memos\nchmod +x ./memos\n./memos --port 5230"
+    "import": {
+      "kind": "binary",
+      "name": "memos",
+      "port": "5230",
+      "auto": true,
+      "cmd": "cd memos\nchmod +x ./memos\n./memos --port 5230",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "magpie",
@@ -15,7 +23,15 @@
     "repo": "yetone/magpie",
     "asset": "magpie-cli-android-arm64",
     "mode": "raw",
-    "cmd": "cd magpie\nchmod +x ./magpie-cli-android-arm64\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\n./magpie-cli-android-arm64 web --no-open"
+    "import": {
+      "kind": "binary",
+      "name": "magpie",
+      "port": "3430",
+      "auto": true,
+      "cmd": "cd magpie\nchmod +x ./magpie-cli-android-arm64\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\nif command -v bun >/dev/null 2>&1; then export MAGPIE_BUN=\"$(command -v bun)\"; fi\n./magpie-cli-android-arm64 web --no-open",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "wb2api",
@@ -24,7 +40,15 @@
     "repo": "misakano7545/workbuddy2api-panel",
     "asset": "wb2api-panel-{*}-linux-arm64.zip",
     "mode": "unzip",
-    "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\ncd wb2api\nchmod +x ./wb2api\n./wb2api"
+    "import": {
+      "kind": "binary",
+      "name": "wb2api",
+      "port": "7863",
+      "auto": true,
+      "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\ncd wb2api\nchmod +x ./wb2api\n./wb2api",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "mihomo",
@@ -33,7 +57,15 @@
     "repo": "MetaCubeX/mihomo",
     "asset": "mihomo-android-arm64-v8-v{ver}.gz",
     "mode": "unzip",
-    "cmd": "cd mihomo\nchmod +x ./mihomo-android-arm64-v8\n./mihomo-android-arm64-v8 -d ./"
+    "import": {
+      "kind": "binary",
+      "name": "mihomo",
+      "port": "9090",
+      "auto": true,
+      "cmd": "cd mihomo\nchmod +x ./mihomo-android-arm64-v8\n./mihomo-android-arm64-v8 -d ./",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "stash",
@@ -42,7 +74,15 @@
     "repo": "stashapp/stash",
     "asset": "stash-linux-arm64v8",
     "mode": "raw",
-    "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\nexport PATH=$PWD\ncd stash\nchmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe\n./stash-linux-arm64v8"
+    "import": {
+      "kind": "binary",
+      "name": "stash",
+      "port": "9999",
+      "auto": true,
+      "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\nexport PATH=$PWD\ncd stash\nchmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe\n./stash-linux-arm64v8",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "fast-note-sync-service",
@@ -51,7 +91,15 @@
     "repo": "haierkeys/fast-note-sync-service",
     "asset": "fast-note-sync-service-{ver}-linux-arm64.tar.gz",
     "mode": "unzip",
-    "cmd": "cd fast-note-sync-service\nchmod +x ./fast-note-sync-service\n./fast-note-sync-service run"
+    "import": {
+      "kind": "binary",
+      "name": "fast-note-sync-service",
+      "port": "9000",
+      "auto": true,
+      "cmd": "cd fast-note-sync-service\nchmod +x ./fast-note-sync-service\n./fast-note-sync-service run",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "easytier",
@@ -60,7 +108,15 @@
     "repo": "EasyTier/EasyTier",
     "asset": "easytier-linux-aarch64-v{ver}.zip",
     "mode": "unzip",
-    "cmd": "cd easytier\nchmod +x ./easytier-core\n./easytier-core -c config.toml && sh easytier-core.sh route"
+    "import": {
+      "kind": "binary",
+      "name": "easytier",
+      "port": "11010",
+      "auto": true,
+      "cmd": "cd easytier\nchmod +x ./easytier-core\n./easytier-core -c config.toml && sh easytier-core.sh route",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "syncthing",
@@ -69,7 +125,15 @@
     "repo": "syncthing/syncthing",
     "asset": "syncthing-linux-arm64-v{ver}.tar.gz",
     "mode": "unzip",
-    "cmd": "cd syncthing\nchmod +x ./syncthing\n./syncthing --home ./"
+    "import": {
+      "kind": "binary",
+      "name": "syncthing",
+      "port": "8384",
+      "auto": true,
+      "cmd": "cd syncthing\nchmod +x ./syncthing\n./syncthing --home ./",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "openlist",
@@ -78,7 +142,15 @@
     "repo": "OpenListTeam/OpenList",
     "asset": "openlist-android-arm64.tar.gz",
     "mode": "unzip",
-    "cmd": "cd openlist\nchmod +x ./openlist\n./openlist server"
+    "import": {
+      "kind": "binary",
+      "name": "openlist",
+      "port": "5244",
+      "auto": true,
+      "cmd": "cd openlist\nchmod +x ./openlist\n./openlist server",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "daidai-panel",
@@ -87,7 +159,15 @@
     "repo": "linzixuanzz/daidai-panel",
     "asset": "daidai-linux-arm64.tar.gz",
     "mode": "unzip",
-    "cmd": "export PATH=/data/data/com.termux/files/usr/bin\ncd daidai-panel\nchmod +x ./daidai-panel-arm64\n./daidai-panel-arm64"
+    "import": {
+      "kind": "binary",
+      "name": "daidai-panel",
+      "port": "5701",
+      "auto": true,
+      "cmd": "export PATH=/data/data/com.termux/files/usr/bin\ncd daidai-panel\nchmod +x ./daidai-panel-arm64\n./daidai-panel-arm64",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "ddns-go",
@@ -96,7 +176,15 @@
     "repo": "jeessy2/ddns-go",
     "asset": "ddns-go_{ver}_linux_arm64.tar.gz",
     "mode": "unzip",
-    "cmd": "cd ddns-go\nchmod +x ./ddns-go\n[ -f ddns_go_config.yaml ] || touch ddns_go_config.yaml\n./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5 -d"
+    "import": {
+      "kind": "binary",
+      "name": "ddns-go",
+      "port": "9876",
+      "auto": true,
+      "cmd": "cd ddns-go\nchmod +x ./ddns-go\n[ -f ddns_go_config.yaml ] || touch ddns_go_config.yaml\n./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5 -d",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "beszel",
@@ -105,7 +193,15 @@
     "repo": "henrygd/beszel",
     "asset": "beszel_linux_arm64.tar.gz",
     "mode": "unzip",
-    "cmd": "cd beszel\nchmod +x ./beszel\n./beszel serve"
+    "import": {
+      "kind": "binary",
+      "name": "beszel",
+      "port": "8090",
+      "auto": true,
+      "cmd": "cd beszel\nchmod +x ./beszel\n./beszel serve",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "aria2-next",
@@ -114,7 +210,15 @@
     "repo": "AnInsomniacy/aria2-next",
     "asset": "aria2-next-{ver}-android-arm64",
     "mode": "raw",
-    "cmd": "cd aria2-next\nchmod +x ./aria2-next\n./aria2-next --enable-rpc --rpc-listen-port=6800 --rpc-secret=请替换为你自己的强密钥 --dir=/storage/emulated/0/Download --state-dir=./state"
+    "import": {
+      "kind": "binary",
+      "name": "aria2-next",
+      "port": "6800",
+      "auto": true,
+      "cmd": "cd aria2-next\nchmod +x ./aria2-next\n./aria2-next --enable-rpc --rpc-listen-port=6800 --rpc-secret=请替换为你自己的强密钥 --dir=/storage/emulated/0/Download --state-dir=./state",
+      "cfg": "",
+      "end": ""
+    }
   },
   {
     "name": "opentodo",
@@ -123,6 +227,14 @@
     "repo": "OpenTodoApp/OpenTodo",
     "asset": "opentodo-linux-arm64",
     "mode": "raw",
-    "cmd": "cd opentodo\nchmod +x ./opentodo-linux-arm64\n./opentodo-linux-arm64"
+    "import": {
+      "kind": "binary",
+      "name": "opentodo",
+      "port": "8080",
+      "auto": true,
+      "cmd": "cd opentodo\nchmod +x ./opentodo-linux-arm64\n./opentodo-linux-arm64",
+      "cfg": "",
+      "end": ""
+    }
   }
 ]

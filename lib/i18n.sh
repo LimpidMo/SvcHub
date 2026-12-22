@@ -270,9 +270,12 @@ ui_msg() {
 	'已有更新任务在运行，请稍后再试') printf 'An update task is already running, try again later' ;;
 	'代理前缀须以 http:// 或 https:// 开头') printf 'Proxy prefix must start with http:// or https://' ;;
 	'检查周期只支持关闭/一小时/一天/一周') printf 'Check interval must be off, one hour, one day or one week' ;;
-	'获取资源列表失败') printf 'Failed to fetch resource list' ;;
- 	'获取资源列表失败：%s') printf 'Failed to fetch resource list: %s' "$1" ;;
- 	'在线获取资源列表失败（%s），已使用缓存清单') printf 'Online resource list fetch failed (%s); using cached list' "$1" ;;
+ 	'获取资源列表失败') printf 'Failed to fetch resource list' ;;
+ 	'服务') printf 'service' ;;
+ 	'运行环境') printf 'runtime' ;;
+ 	'在线获取%s清单超时，已使用缓存清单') printf 'Online %s list timed out; using cached list' "$1" ;;
+ 	'在线获取%s清单失败（%s），已使用缓存清单') printf 'Online %s list fetch failed (%s); using cached list' "$1" "$2" ;;
+ 	'获取%s清单失败：%s') printf 'Failed to fetch %s list: %s' "$1" "$2" ;;
 	'仓库不合法') printf 'Invalid repository' ;;
 	# ---- 二进制资源下载（bindl.sh） ----
 	'已有下载任务在运行，请稍后再试') printf 'A download task is already running, try again later' ;;
@@ -285,6 +288,9 @@ ui_msg() {
 	'已保存至：%s') printf 'Saved to: %s' "$1" ;;
 	'下载失败：%s（%s）') printf 'Download failed: %s (%s)' "$1" "$2" ;;
 	'未知错误') printf 'Unknown error' ;;
+	'参数不合法') printf 'Invalid parameter' ;;
+	'已创建命令：%s') printf 'Command created: %s' "$1" ;;
+	'运行环境缺少声明的命令：%s') printf 'Runtime binary not found: %s' "$1" ;;
 	'资源清单内容无效') printf 'Invalid resource list content' ;;
 	'下载超时（%s 秒）') printf 'Download timed out (%s s)' "$1" ;;
 	'代理加速失效（%s），改用原始链接重试') printf 'Proxy acceleration failed (%s), retrying original link' "$1" ;;
@@ -300,6 +306,15 @@ ui_msg() {
 	'完整性校验不通过，已中止下载（旧文件未改动）') printf 'Integrity check failed, download aborted (old files untouched)' ;;
 	'启动下载：%s（%s）') printf 'Start download: %s (%s)' "$1" "$2" ;;
 	'停止下载任务（%s）') printf 'Stop download task (%s)' "$1" ;;
+	'删除资源：%s（%s）') printf 'Delete resource: %s (%s)' "$1" "$2" ;;
+	'服务正在运行，请先停止服务再删除') printf 'Service is running; stop it before deleting' ;;
+	'运行环境未安装') printf 'Runtime is not installed' ;;
+	'服务目录不存在') printf 'Service directory does not exist' ;;
+	'删除运行环境失败') printf 'Failed to delete runtime' ;;
+	'删除服务目录失败') printf 'Failed to delete service directory' ;;
+	'已删除运行环境：%s') printf 'Runtime deleted: %s' "$1" ;;
+	'已删除命令：%s') printf 'Command deleted: %s' "$1" ;;
+	'已删除服务目录：%s') printf 'Service directory deleted: %s' "$1" ;;
 	*) printf '%s' "$(ui_fill "$tpl" "$@")" ;;
 		esac
 		;;

@@ -185,7 +185,7 @@ summary_print_services() {
 # 统一启动收口（巡检/Wi-Fi/WebUI）：termux 默认以完整 Termux 用户身份运行，命中 termux_root_names 名单则
 # 不注入 su 参数改以 root 运行（工作目录与 TERMUX_ENV 不变）；cmd 库存字面 \n，执行前还原为真换行。
 launch_svc() {
-	local cmdtext=$3
+	local cmdtext=$3 bindir
 	case "$cmdtext" in *\\*) cmdtext=$(printf '%s' "$cmdtext" | dec_js) ;; esac
 	case "$1" in
 		termux)
@@ -195,7 +195,10 @@ launch_svc() {
 				start_svc "$2" "$TERMUX_HOME" "$(termux_user_args)" "$TERMUX_ENV $cmdtext"
 			fi
 			;;
-		binary) start_svc "$2" "$SERVER_DIR" "" "$cmdtext" ;;
+		binary)
+			bindir=$(cd "$SERVER_DIR" 2>/dev/null && pwd) || bindir="$SERVER_DIR"
+			start_svc "$2" "$SERVER_DIR" "" "export PATH=\"$bindir/bin:\$PATH\"; $cmdtext"
+			;;
 	esac
 }
 
@@ -314,7 +317,9 @@ EOF
 		if printf '%s\n' "$row" | grep -q '^termux|'; then
 			"$su_bin" $extra -c "$TERMUX_ENV cd $TERMUX_HOME; $endcmd" 2>&1
 		else
-			"$su_bin" -c "cd \"$SERVER_DIR\" 2>/dev/null; $endcmd" 2>&1
+			local bindir
+			bindir=$(cd "$SERVER_DIR" 2>/dev/null && pwd) || bindir="$SERVER_DIR"
+			"$su_bin" -c "cd \"$SERVER_DIR\" 2>/dev/null; export PATH=\"$bindir/bin:\$PATH\"; $endcmd" 2>&1
 		fi
 		rc=$?
 		echo "[exit=$rc]"

@@ -1,0 +1,32 @@
+[
+  {
+    "name": "bun",
+    "author": "oven-sh",
+    "desc": "高性能 JavaScript / TypeScript 运行时、打包器与测试工具",
+    "source": "github",
+    "repo": "oven-sh/bun",
+    "asset": "bun-linux-aarch64-android.zip",
+    "mode": "unzip",
+    "bins": ["bun"]
+  },
+  {
+    "name": "ffmpeg",
+    "author": "ffbinaries",
+    "desc": "音视频处理工具，支持转码、剪辑、流媒体与格式转换",
+    "source": "github",
+    "repo": "ffbinaries/ffbinaries-prebuilt",
+    "asset": "ffmpeg-{ver}-linux-arm-64.zip",
+    "mode": "unzip",
+    "bins": ["ffmpeg"]
+  },
+  {
+    "name": "ffprobe",
+    "author": "ffbinaries",
+    "desc": "ffmpeg 配套媒体探测工具，读取音视频流与封装信息",
+    "source": "github",
+    "repo": "ffbinaries/ffbinaries-prebuilt",
+    "asset": "ffprobe-{ver}-linux-arm-64.zip",
+    "mode": "unzip",
+    "bins": ["ffprobe"]
+  }
+]

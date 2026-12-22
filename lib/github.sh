@@ -3,6 +3,8 @@
 
 GITHUB_SOURCE_URL="https://raw.githubusercontent.com/LimpidMo/SvcHub/master/source.json"
 GITHUB_SOURCE_CACHE="$RUNDIR/cache/source.json"
+GITHUB_RUNTIME_URL="https://raw.githubusercontent.com/LimpidMo/SvcHub/master/runtime.json"
+GITHUB_RUNTIME_CACHE="$RUNDIR/cache/runtime.json"
 
 # 版本比较：ver_cmp a b → -1(a<b) 0(相等) 1(a>b)。
 # 去前导 v 与构建元数据（+后缀、数字开头的 - 后缀）后按 . 拆段，数字段补 0 按数值比；
@@ -97,6 +99,33 @@ ia {
 		} else {
 			cur = ""
 		}
+	}
+}'
+
+# 运行环境兼容解析：保留 digest 为 null 的资产（输出 name||size），其余规则同上。
+GITHUB_ASSETS_ALL_AWK='
+/"assets"[[:space:]]*:[[:space:]]*\[/ { ia = 1; next }
+ia && /^[[:space:]]*\][[:space:]]*,?[[:space:]]*$/ { ia = 0 }
+ia {
+	l = $0
+	if (l ~ /^[[:space:]]*\{[[:space:]]*,?[[:space:]]*$/) { cur = ""; curdig = ""; cursize = "" }
+	if (l ~ /"name"[[:space:]]*:/) {
+		sub(/.*"name"[[:space:]]*:[[:space:]]*"/, "", l)
+		sub(/".*/, "", l)
+		cur = l
+	} else if (l ~ /"size"[[:space:]]*:/) {
+		sub(/.*"size"[[:space:]]*:[[:space:]]*/, "", l)
+		sub(/[^0-9].*/, "", l)
+		cursize = l
+	} else if (l ~ /"digest"[[:space:]]*:/) {
+		if (l ~ /"digest"[[:space:]]*:[[:space:]]*"sha256:[^"]*"/) {
+			sub(/.*"digest"[[:space:]]*:[[:space:]]*"sha256:/, "", l)
+			sub(/".*/, "", l)
+			curdig = l
+		} else {
+			curdig = ""
+		}
+		if (cur != "") { print cur "|" curdig "|" cursize; cur = ""; curdig = ""; cursize = "" }
 	}
 }'
 
@@ -204,15 +233,14 @@ github_source_json_valid() {
 	return 0
 }
 
-# 联网拉取 SvcHub 仓库 source.json 原文：代理前缀优先，失败退直连；失败原因写 binlist.err。
-# $1=临时目录（可空，默认 UPDATE_TMPDIR） $2=代理超时秒数 $3=直连超时秒数
-github_fetch_source() {
-	local tmpdir=${1:-$UPDATE_TMPDIR} ptmo=${2:-60} dtmo=${3:-60}
-	local tmp="$tmpdir/binlist.json" errf="$tmpdir/binlist.err" tflag="$tmpdir/binlist.timeout"
-	local base prefix urls url last="" tmo wrc any_timeout=0
+# 通用联网拉取 SvcHub 仓库 JSON 清单：代理前缀优先，失败退直连；失败原因写 <tag>.err。
+# $1=清单地址 $2=临时目录 $3=临时文件前缀 $4=代理超时秒数 $5=直连超时秒数
+github_fetch_list() {
+	local base=$1 tmpdir=$2 tag=$3 ptmo=${4:-60} dtmo=${5:-60}
+	local tmp="$tmpdir/$tag.json" errf="$tmpdir/$tag.err" tflag="$tmpdir/$tag.timeout"
+	local prefix urls url last="" tmo wrc any_timeout=0
 	mkdir -p "$tmpdir" 2>/dev/null || return 1
 	rm -f "$errf" "$tflag"
-	base=$GITHUB_SOURCE_URL
 	prefix=$(github_proxy_prefix)
 	urls="$base"
 	case "$base" in
@@ -243,11 +271,23 @@ $base" ;;
 	return 1
 }
 
+# 联网拉取 source.json 原文；$1=临时目录（默认 UPDATE_TMPDIR）$2=代理超时秒 $3=直连超时秒
+github_fetch_source() {
+	github_fetch_list "$GITHUB_SOURCE_URL" "${1:-$UPDATE_TMPDIR}" binlist "${2:-60}" "${3:-60}"
+}
+
+# 联网拉取 runtime.json 原文；参数同 github_fetch_source
+github_fetch_runtime() {
+	github_fetch_list "$GITHUB_RUNTIME_URL" "${1:-$UPDATE_TMPDIR}" runtime "${2:-60}" "${3:-60}"
+}
+
 # ---------- release 探测 ----------
-# 探测仓库最新 release：$1=repo $2=资产映射输出文件；stdout 输出 tag，资产列表写文件（不依赖全局变量）。
+# 探测仓库最新 release：$1=repo $2=资产映射输出文件 $3=all 允许无 digest 资产；stdout 输出 tag，资产列表写文件。
 github_fetch_latest() {
-	local repo=$1 out=$2 tmp prefix url1 url2 urls url tag assets outdir
+	local repo=$1 out=$2 mode=${3:-} tmp prefix url1 url2 urls url tag assets outdir awkmap
 	[ -n "$repo" ] && [ -n "$out" ] || return 1
+	awkmap=$GITHUB_ASSETS_AWK
+	[ "$mode" = all ] && awkmap=$GITHUB_ASSETS_ALL_AWK
 	outdir=${out%/*}
 	[ "$outdir" = "$out" ] && outdir=.
 	mkdir -p "$outdir" 2>/dev/null || return 1
@@ -270,7 +310,7 @@ $url2"
 				print l
 				exit
 			}' "$tmp" 2>/dev/null)
-		assets=$(awk "$GITHUB_ASSETS_AWK" "$tmp" 2>/dev/null)
+		assets=$(awk "$awkmap" "$tmp" 2>/dev/null)
 		# 代理偶发返回 200 错误页或截断响应：tag 或资产列表解析不出都视为失败，退下一通道
 		if [ -n "$tag" ] && [ -n "$assets" ]; then
 			if printf '%s\n' "$assets" > "$out" 2>/dev/null; then
