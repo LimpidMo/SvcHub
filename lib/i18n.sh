@@ -233,7 +233,6 @@ ui_msg() {
 	'未获取到校验值，跳过完整性校验') printf 'No checksum available, integrity check skipped' ;;
 	'解包失败') printf 'Extraction failed' ;;
 	'解包后无可用内容') printf 'No usable content after extraction' ;;
-	'解包后未找到目标文件') printf 'Target file not found after extraction' ;;
 	'停止关联服务：%s') printf 'Stopping linked service: %s' "$1" ;;
 	'启动关联服务：%s') printf 'Starting linked service: %s' "$1" ;;
 	'关联服务 %s 启动成功') printf 'Linked service %s started' "$1" ;;
@@ -271,6 +270,36 @@ ui_msg() {
 	'已有更新任务在运行，请稍后再试') printf 'An update task is already running, try again later' ;;
 	'代理前缀须以 http:// 或 https:// 开头') printf 'Proxy prefix must start with http:// or https://' ;;
 	'检查周期只支持关闭/一小时/一天/一周') printf 'Check interval must be off, one hour, one day or one week' ;;
+	'获取资源列表失败') printf 'Failed to fetch resource list' ;;
+ 	'获取资源列表失败：%s') printf 'Failed to fetch resource list: %s' "$1" ;;
+ 	'在线获取资源列表失败（%s），已使用缓存清单') printf 'Online resource list fetch failed (%s); using cached list' "$1" ;;
+	'仓库不合法') printf 'Invalid repository' ;;
+	# ---- 二进制资源下载（bindl.sh） ----
+	'已有下载任务在运行，请稍后再试') printf 'A download task is already running, try again later' ;;
+	'服务运行中，重启服务后生效') printf 'Service is running; restart it to take effect' ;;
+	'已有下载任务在运行，本次跳过') printf 'A download task is already running, skipped' ;;
+	'没有正在运行的下载任务') printf 'No download task is running' ;;
+	'下载已手动停止') printf 'Download stopped manually' ;;
+	'下载完成：%s') printf 'Download completed: %s' "$1" ;;
+	'已解压至：%s') printf 'Extracted to: %s' "$1" ;;
+	'已保存至：%s') printf 'Saved to: %s' "$1" ;;
+	'下载失败：%s（%s）') printf 'Download failed: %s (%s)' "$1" "$2" ;;
+	'未知错误') printf 'Unknown error' ;;
+	'资源清单内容无效') printf 'Invalid resource list content' ;;
+	'下载超时（%s 秒）') printf 'Download timed out (%s s)' "$1" ;;
+	'代理加速失效（%s），改用原始链接重试') printf 'Proxy acceleration failed (%s), retrying original link' "$1" ;;
+	'代理：%s；直连：%s') printf 'proxy: %s; direct: %s' "$1" "$2" ;;
+	'HTTP 状态码 %s') printf 'HTTP status %s' "$1" ;;
+	'网络错误（curl HTTP %s，busybox wget 不可用）') printf 'Network error (curl HTTP %s, busybox wget unavailable)' "$1" ;;
+	'未找到可用的下载工具（curl 与 busybox wget 均不可用）') printf 'No download tool available (neither curl nor busybox wget)' ;;
+	'网络错误（curl HTTP %s，wget 也失败）') printf 'Network error (curl HTTP %s, wget also failed)' "$1" ;;
+	'网络错误（wget 下载失败）') printf 'Network error (wget download failed)' ;;
+	'清单中未找到该资源：%s') printf 'Resource not found in list: %s' "$1" ;;
+	'清单条目无效：%s') printf 'Invalid list entry: %s' "$1" ;;
+	'资产模板匹配到多个文件，请写更精确：%s') printf 'Asset template matched multiple files, be more specific: %s' "$1" ;;
+	'完整性校验不通过，已中止下载（旧文件未改动）') printf 'Integrity check failed, download aborted (old files untouched)' ;;
+	'启动下载：%s（%s）') printf 'Start download: %s (%s)' "$1" "$2" ;;
+	'停止下载任务（%s）') printf 'Stop download task (%s)' "$1" ;;
 	*) printf '%s' "$(ui_fill "$tpl" "$@")" ;;
 		esac
 		;;

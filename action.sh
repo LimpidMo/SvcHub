@@ -308,7 +308,7 @@ api_update_stop() {
 	fi
 	kill_by_name update
 	rm -f "$UPDATE_PID"
-	update_log "$(ui_msg '更新已手动停止')"
+	log_append "$UPDATE_LOG" "$(ui_msg '更新已手动停止')"
 	json_ok
 }
 
@@ -388,6 +388,122 @@ api_get_services() {
 		printf '%s' "$BINARY_SERVICES" | enc_js
 		printf '"}\n'
 	}
+}
+
+# 二进制资源清单（binlist）：联网拉取 SvcHub 仓库 source.json 原文。
+# 管理器同步 exec 只返回输出的最后一行（libsu fastCmd），因此清单必须压成单行 JSON 输出。
+api_get_binlist() {
+	local out err cache="$GITHUB_SOURCE_CACHE" tmp cache_ok=0 ptmo=5 dtmo=10 cached=false timeout=false list
+	mkdir -p "$LOG_DIR" 2>/dev/null
+	[ -f "$LOG_DIR/bindl.log" ] || : > "$LOG_DIR/bindl.log" 2>/dev/null
+	# 在线拉取超时：代理 5 秒、直连 10 秒；有可用缓存时失败回退缓存
+	if [ -r "$cache" ] && github_source_json_valid "$cache"; then
+		cache_ok=1
+	fi
+	if out=$(github_fetch_source "$UPDATE_TMPDIR" "$ptmo" "$dtmo"); then
+		# 在线成功：内容一致不重写缓存，变化才原子更新（失败不影响本次返回）
+		if [ -r "$cache" ] && printf '%s\n' "$out" | cmp -s - "$cache" 2>/dev/null; then
+			:
+		else
+			mkdir -p "${cache%/*}" 2>/dev/null
+			tmp="$cache.tmp.$$"
+			if printf '%s\n' "$out" > "$tmp" 2>/dev/null && mv -f "$tmp" "$cache" 2>/dev/null; then
+				:
+			else
+				rm -f "$tmp" 2>/dev/null
+			fi
+		fi
+	else
+		err=""
+		[ -r "$UPDATE_TMPDIR/binlist.err" ] && IFS= read -r err < "$UPDATE_TMPDIR/binlist.err" || [ -n "$err" ]
+		[ -n "$err" ] || err=$(ui_msg '未知错误')
+		if [ "$cache_ok" = 1 ]; then
+			out=$(cat "$cache" 2>/dev/null)
+			cached=true
+			[ -f "$UPDATE_TMPDIR/binlist.timeout" ] && timeout=true
+			printf '[%s] %s\n' "$(date '+%F %T')" "$(ui_msg '在线获取资源列表失败（%s），已使用缓存清单' "$err")" >> "$LOG_DIR/bindl.log" 2>/dev/null
+		else
+			printf '[%s] %s\n' "$(date '+%F %T')" "$(ui_msg '获取资源列表失败：%s' "$err")" >> "$LOG_DIR/bindl.log" 2>/dev/null
+			json_fail '获取资源列表失败'
+			return 0
+		fi
+	fi
+	list=$(printf '%s' "$out" | tr -d '\n\r')
+	printf '{"success":true,"cached":%s,"timeout":%s,"list":%s}\n' "$cached" "$timeout" "$list"
+}
+
+# 下载前检查（bincheck <name>）：目标目录是否已存在。
+api_bin_check() {
+	local name=$1 exists=false
+	load_cfg_sh
+	case "$name" in ''|.|..) json_fail '名称不合法'; return 0 ;; esac
+	valid_name "$name" || { json_fail '名称不合法'; return 0; }
+	[ "${#name}" -le 64 ] || { json_fail '名称不合法'; return 0; }
+	[ -d "$SERVER_DIR/$name" ] && exists=true
+	printf '{"success":true,"exists":%s}\n' "$exists"
+}
+
+# 打开资源仓库（openrepo <owner/repo>）：校验后交给系统浏览器，不在 WebUI 内打开。
+api_open_repo() {
+	local repo=$1 owner name url
+	IFS='/' read -r owner name <<EOF
+$repo
+EOF
+	case "$owner" in ''|.|..) json_fail '仓库不合法'; return 0 ;; esac
+	case "$name" in ''|.|..) json_fail '仓库不合法'; return 0 ;; esac
+	case "$repo" in */*/*|*[!A-Za-z0-9._/-]*) json_fail '仓库不合法'; return 0 ;; esac
+	[ "${#repo}" -le 128 ] || { json_fail '仓库不合法'; return 0; }
+	url="https://github.com/$repo"
+	/system/bin/am start -a android.intent.action.VIEW -d "$url" >/dev/null 2>&1
+	json_ok
+}
+
+# 启动下载任务（bindownload <name>）：后台拉起 bindl.sh，立即返回；单实例锁 run/bindl.pid。
+api_bindownload() {
+	local name=$1
+	load_cfg_sh
+	case "$name" in ''|.|..) json_fail '名称不合法'; return 0 ;; esac
+	valid_name "$name" || { json_fail '名称不合法'; return 0; }
+	[ "${#name}" -le 64 ] || { json_fail '名称不合法'; return 0; }
+	if pidfile_alive "$RUNDIR/bindl.pid" >/dev/null; then
+		json_fail '已有下载任务在运行，请稍后再试'
+		return 0
+	fi
+	mkdir -p "$LOG_DIR" 2>/dev/null
+	[ -f "$LOG_DIR/bindl.log" ] || : > "$LOG_DIR/bindl.log" 2>/dev/null
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh "$MODDIR/bindl.sh" download "$name" </dev/null >>"$LOG_DIR/bindl.log" 2>&1 &
+	else
+		sh "$MODDIR/bindl.sh" download "$name" </dev/null >>"$LOG_DIR/bindl.log" 2>&1 &
+	fi
+	json_ok
+}
+
+# 下载任务状态（bindlstatus）：running + 当前任务名。
+api_bindl_status() {
+	local name=""
+	if pidfile_alive "$RUNDIR/bindl.pid" >/dev/null; then
+		if [ -r "$RUNDIR/bindl.name" ]; then read -r name < "$RUNDIR/bindl.name" || true; fi
+		printf '{"success":true,"running":true,"name":"%s"}\n' "$(printf '%s' "$name" | enc_js)"
+	else
+		printf '{"success":true,"running":false,"name":""}\n'
+	fi
+}
+
+# 停止下载任务（bindlstop）：按 pid 文件杀进程组并写日志。
+api_bindl_stop() {
+	local name=""
+	load_cfg_sh
+	if ! pidfile_alive "$RUNDIR/bindl.pid" >/dev/null; then
+		json_fail '没有正在运行的下载任务'
+		return 0
+	fi
+	if [ -r "$RUNDIR/bindl.name" ]; then read -r name < "$RUNDIR/bindl.name" || true; fi
+	kill_by_name bindl
+	rm -f "$RUNDIR/bindl.pid" "$RUNDIR/bindl.name"
+	rm -rf "$RUNDIR/bindl_tmp" 2>/dev/null
+	printf '[%s] [%s] %s\n' "$(date '+%F %T')" "$name" "$(ui_msg '下载已手动停止')" >> "$LOG_DIR/bindl.log" 2>/dev/null
+	json_ok
 }
 
 # ---------- 服务配置文件浏览 / 读写 ----------
@@ -937,6 +1053,24 @@ getsettings)
 	;;
 getservices)
 	api_get_services
+	;;
+binlist)
+	api_get_binlist "$2"
+	;;
+bindownload)
+	api_bindownload "$2"
+	;;
+bincheck)
+	api_bin_check "$2"
+	;;
+bindlstatus)
+	api_bindl_status
+	;;
+bindlstop)
+	api_bindl_stop
+	;;
+openrepo)
+	api_open_repo "$2"
 	;;
 savesettings)
 	api_save_settings

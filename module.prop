@@ -1,6 +1,6 @@
 id=SvcHub
 name=SvcHub
-version=1.5.2
+version=1.5.3
 versionCode=15
 author=LimpidMo
 description=开机自启和保活 Termux 服务与二进制服务，并提供定时/亮屏/ WIFI 启停服务和 WebUI 聚合管理

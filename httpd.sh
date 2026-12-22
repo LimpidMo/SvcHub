@@ -19,6 +19,8 @@ start)
     fi
     rm -f "$RUNDIR/httpd.pid"
     BB=$(webui_find_busybox) || { webui_log "$(ui_msg '启动失败：未找到可用 busybox（含 httpd）')"; exit 2; }
+    # 记录实际可用的 busybox 路径：管理器通道 PATH 可能与 boot 环境不同，下载器兜底使用
+    printf '%s\n' "$BB" > "$RUNDIR/busybox.path" 2>/dev/null
     # api.cgi 无 exec 位则 CGI 404，自检自修，修不好拒绝启动。
     if [ ! -x "$MODDIR/webroot/cgi-bin/api.cgi" ]; then
         chmod 755 "$MODDIR/webroot/cgi-bin/api.cgi" 2>/dev/null

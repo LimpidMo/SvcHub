@@ -306,7 +306,7 @@ webuistart|webuistop)
     # 开关走管理器，CGI 不代理。
     cgi_fail "403 Forbidden" "$(ui_msg 请在管理器内操作)"
     ;;
-svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop|cfgls|cfgread|cfgsave)
+svcstatus|svcusage|svcuptime|getsettings|getservices|binlist|bincheck|bindownload|bindlstatus|bindlstop|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop|cfgls|cfgread|cfgsave)
     auth_check 1 || { cgi_fail "401 Unauthorized" "$(ui_msg 未登录)"; exit 0; }
     require_password_changed
     # 滑动过期：每次有效访问续满 TTL，锁屏回来不断登。
@@ -322,6 +322,11 @@ svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|s
         ;;
     getservices)
         OUT=$(api_get_services 2>/dev/null)
+        cgi_authed "$OUT"
+        ;;
+    binlist)
+        P1=$(qparam p1)
+        OUT=$(api_get_binlist "$P1" 2>/dev/null)
         cgi_authed "$OUT"
         ;;
     getupdates)
@@ -353,11 +358,25 @@ svcstatus|svcusage|svcuptime|getsettings|getservices|savesettings|saveservices|s
         esac
         cgi_authed "$OUT"
         ;;
-    start|stop|readlog|clearlog|updateone|updateall|updatestatus|updatestop|svcuptime|cfgls|cfgread)
+    start|stop|readlog|clearlog|updateone|updateall|updatestatus|updatestop|bincheck|bindownload|bindlstatus|bindlstop|svcuptime|cfgls|cfgread)
         # 查询参数转 argv（白名单函数直调，参数经 valid_name 校验）。
         P1=$(qparam p1)
         P2=$(qparam p2)
         case "$SUB" in
+        bincheck)
+            OUT=$(api_bin_check "$P1" 2>/dev/null)
+            ;;
+        bindownload)
+            webui_log "$(ui_msg '启动下载：%s（%s）' "$(log_flat "${P1:-?}")" "$(client_ip)")"
+            OUT=$(api_bindownload "$P1" 2>/dev/null)
+            ;;
+        bindlstatus)
+            OUT=$(api_bindl_status 2>/dev/null)
+            ;;
+        bindlstop)
+            webui_log "$(ui_msg '停止下载任务（%s）' "$(client_ip)")"
+            OUT=$(api_bindl_stop 2>/dev/null)
+            ;;
         start) webui_log "$(ui_msg '启动服务：%s（%s）' "$(log_flat "${P2:-$P1}")" "$(client_ip)")"; OUT=$(api_start_service "$P1" "$P2" 2>/dev/null) ;;
         stop) webui_log "$(ui_msg '停止服务：%s（%s）' "$(log_flat "${P1:-?}")" "$(client_ip)")"; OUT=$(api_stop_service "$P1" 2>/dev/null) ;;
         svcuptime) OUT=$(api_get_uptime "$P1" 2>/dev/null) ;;

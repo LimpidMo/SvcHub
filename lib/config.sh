@@ -496,7 +496,7 @@ cfg_resolve_in_base() {
 #   repo       GitHub 仓库 owner/repo
 #   asset      资产文件名模板（{ver} 占位 = 去前导 v 的版本号）
 #   target     目标路径（相对 server_dir，不含 ..）
-#   mode       解包模式 file|dir|raw（raw=下载文件即二进制，不解包）
+#   mode       解包模式 unzip|raw（raw=下载文件即二进制，不解包；旧 file/dir 读时迁移为 unzip）
 #   svc        关联的二进制服务名（可空；非空须存在于 BINARY_SERVICES）
 #   ins_ver    已装版本（可空；更新成功或 vercmd 实测后写入）
 #   vercmd     版本查询参数（可空；实际执行 目标路径+参数，留空按常见参数逐个探测）
@@ -523,7 +523,7 @@ validate_update_rows() {
 		if (length(asset) > 256) { printf "%s", r; exit }
 		if (target == "" || target ~ /^\// || index(target, "..") > 0) { printf "%s", r; exit }
 		if (length(target) > 256) { printf "%s", r; exit }
-		if (mode != "file" && mode != "dir" && mode != "raw") { printf "%s", r; exit }
+		if (mode != "unzip" && mode != "raw") { printf "%s", r; exit }
 		if (svc != "") {
 			if (!valid_name(svc)) { printf "%s", r; exit }
 		}
@@ -551,6 +551,7 @@ load_update_conf() {
 	{
 		sub(/\r$/, "")
 		if ($0 == "" || $0 ~ /^[ \t]*#/) next
+		if (NF >= 5 && ($5 == "file" || $5 == "dir")) $5 = "unzip"
 		n = NF
 		line = $1
 		for (i = 2; i <= 10; i++) {
@@ -617,6 +618,38 @@ pick_update_entry() {
 # 更新条目列表（每行一个名字）。
 list_update_names() {
 	printf '%s\n' "$UPDATE_ENTRIES" | awk -F'|' '$1 != "" { print $1 }'
+}
+
+# 写回条目版本字段：文件与内存副本同步更新，原行序与其余段不变。
+# $1=条目名 $2=段号（7=ins_ver 已装 9=update_ver 检查到的最新） $3=版本（可空=清除）。
+update_entry_set_field() {
+	local name=$1 seg=$2 ver=$3 tmp="$UPDATE_CONF.tmp.$$"
+	[ -n "$name" ] && [ -n "$seg" ] || return 1
+	# tag 里的字符超出存储字符集（如 release/1.0 含 /）会让该行下次加载被整行跳过，剥掉非合法字符
+	ver=$(printf '%s' "$ver" | tr -cd 'A-Za-z0-9._+-')
+	# 内存副本先行：即使文件写入失败，本次调用的输出也已是新值
+	if [ -n "$UPDATE_ENTRIES" ]; then
+		UPDATE_ENTRIES=$(printf '%s\n' "$UPDATE_ENTRIES" | awk -F'|' -v n="$name" -v sg="$seg" -v v="$ver" '
+			BEGIN { OFS = "|" }
+			{ if ($1 == n) $sg = v; print }')
+	fi
+	[ -f "$UPDATE_CONF" ] || return 0
+	awk -F'|' -v n="$name" -v sg="$seg" -v v="$ver" 'BEGIN { OFS = "|" }
+		$1 == n { $sg = v }
+		{ if (NF >= 5 && ($5 == "file" || $5 == "dir")) $5 = "unzip"; print }' "$UPDATE_CONF" > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+	mv -f "$tmp" "$UPDATE_CONF" 2>/dev/null || { rm -f "$tmp"; return 1; }
+	LOAD_CFG_DONE=""
+	return 0
+}
+
+# 已装版本（第 7 段 ins_ver）：更新成功后写入。
+update_set_ins_ver() {
+	update_entry_set_field "$1" 7 "$2"
+}
+
+# 检查到的最新版本（第 9 段 update_ver）：每次检查后写入，刷新页面不丢。
+update_set_update_ver() {
+	update_entry_set_field "$1" 9 "$2"
 }
 
 # ---------- 外部访问配置（config/web.conf） ----------

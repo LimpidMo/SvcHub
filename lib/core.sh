@@ -13,6 +13,10 @@ SERVICES_FILE="$CONFIG_DIR/services.conf"
 WEB_CONF="$CONFIG_DIR/web.conf"
 UPDATE_CONF="$CONFIG_DIR/update.conf"
 DEFAULT_SERVER_DIR="/data/media/0/Server"
+UPDATE_LOG="$LOG_DIR/update.log"
+UPDATE_TMPDIR="$RUNDIR/update_tmp"
+UPDATE_PID="$RUNDIR/update.pid"
+UPDATE_LAST_CHECK="$RUNDIR/update_last_check"
 
 # Termux 运行环境：TERMUX_HOME、TERMUX_UID、TERMUX_ENV、DNS_GID
 # 沙盒中 TERMUX_HOME 为空跳过，对实机路径无影响
@@ -180,6 +184,13 @@ get_su_bin() {
 
 # ---------- 日志 ----------
 
+# 追加带时间戳的日志行（$1=日志文件 $2=消息）
+log_append() {
+	local log=$1 msg=$2
+	[ -n "$log" ] && [ -n "$msg" ] || return 0
+	echo "[$(date '+%F %T')] $msg" >> "$log"
+}
+
 # supervisor.log 统一日志行（supervisor.sh / service.sh 共用）
 sup_log() {
 	[ -n "$1" ] || return 0
@@ -241,8 +252,8 @@ clean_temp_files() {
 			[ -d "$f" ] && continue
 			rm -f "$f"
 		done
-		# 更新临时目录不被上面的文件循环回收（clean 只删 run 顶层文件），显式清掉
-		rm -rf "$RUNDIR/update_tmp"
+		# 更新/下载临时目录与资源清单缓存（重启后重新联网获取最新）
+		rm -rf "$RUNDIR/update_tmp" "$RUNDIR/bindl_tmp" "$RUNDIR/cache"
 	fi
 	if [ -d "$LOG_DIR" ]; then
 		for f in "$LOG_DIR"/*; do
