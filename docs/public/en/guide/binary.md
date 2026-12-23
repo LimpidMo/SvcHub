@@ -18,22 +18,10 @@ Most binary service files on this page come from GitHub repositories or other tr
 - Download files from the corresponding repository's Releases.
 - If you find a service useful, star its repository to support its releases.
 
-## Memos notes app
 
-- **About**: an open-source, lightweight, self-hostable notes / memo tool
-- **Download**: [usememos/memos](https://github.com/usememos/memos). Get the latest `memos_xxx_linux_arm64.tar.gz`.
-- **Name**: `memos`
-- **Port**: `5230`
-- **Service command**:
+## AI Tools
 
-```shell
-cd memos
-chmod +x ./memos
-# defaults to 8081 without --port
-./memos --port 5230
-```
-
-## Magpie local AI gateway
+### Magpie local AI gateway
 
 - **About**: a local AI gateway for centrally managing and seamlessly switching the underlying models of various AI agents, with plugin and auto check-in support.
 - **Download**: [yetone/magpie](https://github.com/yetone/magpie). Get the latest `magpie-cli-android-arm64`. No extraction needed.
@@ -61,7 +49,7 @@ export MAGPIE_WEB_KEY="your-16-char-web-login-password"
 ./magpie-cli-android-arm64 web --no-open
 ```
 
-## WorkBuddy2API account gateway
+### WorkBuddy2API account gateway
 
 - **About**: wraps the AI service behind WorkBuddy accounts into an OpenAI-compatible multi-account API gateway, with a built-in web panel
 - **Download**: [linguo2625469/workbuddy2api-panel (no longer maintained)](https://github.com/linguo2625469/workbuddy2api-panel) or its downstream fork [misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel). Get the latest `wb2api-panel-X.X.X-linux-arm64.tar.gz`, which contains the `wb2api` binary and `config.example.json`.
@@ -81,7 +69,10 @@ chmod +x ./wb2api
 **Note**: WorkBuddy2API is a reverse proxy for an unofficial client. The account may be risk-controlled or banned. Evaluate the risk before use. The first launch generates `config.json` in the same folder with a random `api_key`, also shown in the log. The service needs DNS. Choose to mount the DNS resolver config during SvcHub installation.
 :::
 
-## Mihomo proxy core
+
+## Network Tools
+
+### Mihomo proxy core
 
 - **About**: the Clash Meta core with multi-protocol proxying and rule-based routing, driven by config files
 - **Download**: [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo). Get the latest `mihomo-android-arm64-v8-vX.X.X.gz`, extract it and rename the file to `mihomo`. `mihomo-linux-arm64-vX.X.X.gz` also works.
@@ -98,44 +89,9 @@ chmod +x ./mihomo
 # mihomo -f config.yaml
 ```
 
-## Stash personal media library
+### EasyTier mesh network
 
-- **About**: a local media content management server with thumbnail generation, video preview, organization, tagging and metadata scraping
-- **Download**: [stashapp/stash](https://github.com/stashapp/stash). Get the latest `stash-linux-arm64v8`, a raw binary of about 87 MB. No extraction needed.
-  - [ffbinaries/ffbinaries-prebuilt](https://github.com/ffbinaries/ffbinaries-prebuilt). Download `ffmpeg-6.1-linux-arm-64.zip` and `ffprobe-6.1-linux-arm-64.zip`, then extract them into the stash folder.
-- **Name**: `stash`
-- **Port**: `9999`
-- **Service command**:
-
-```shell
-# if update checks fail, try Termux's CA certificate
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
-# comment out the next line when using ffmpeg installed from the resource downloads page; keep it for manually extracted ffmpeg
-export PATH=$PWD
-cd stash
-chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
-./stash-linux-arm64v8
-```
-
-## Fast Note Sync sync server
-
-- **About**: the self-hosted server for the Obsidian multi-device realtime sync plugin Fast Note Sync, with history, backups and REST/MCP APIs
-- **Download**: [haierkeys/fast-note-sync-service](https://github.com/haierkeys/fast-note-sync-service) (a separate server repository; on the Obsidian side install the `fast-note-sync-vX.X.X.zip` plugin from [haierkeys/obsidian-fast-note-sync](https://github.com/haierkeys/obsidian-fast-note-sync), also available in the plugin marketplace). Get the latest `fast-note-sync-service-vX.X.X-linux-arm64.tar.gz`.
-- **Name**: `fast-note-sync-service`
-- **Port**: `9000`
-- **Service command**:
-
-```shell
-# use Termux's CA certificate to fix backups, update checks and related issues
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
-cd fast-note-sync-service
-chmod +x ./fast-note-sync-service
-./fast-note-sync-service run
-```
-
-## EasyTier mesh network
-
-- **About**: a decentralized mesh VPN core with P2P hole punching, multi-protocol and public relay node support
+- **About**: a decentralized mesh networking core with P2P hole punching, multi-protocol and public relay node support
 - **Download**: [EasyTier/EasyTier](https://github.com/EasyTier/EasyTier). Get the latest `easytier-linux-aarch64-vX.X.X.zip`. It contains the `easytier-core` core and the `easytier-cli` admin tool.
 - **Name**: `easytier`
 - **Port**: `11010` (TCP/UDP listener, no web page; the port is only a label and can be left empty)
@@ -455,7 +411,26 @@ esac
 ```
 :::
 
-## Syncthing file sync
+### DDNS-Go dynamic DNS
+
+- **About**: automatically updates dynamic public IP changes into DNS records, supporting Alibaba Cloud, Tencent Cloud, Cloudflare and more
+- **Download**: [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go). Get the latest `ddns-go_X.X.X_linux_arm64.tar.gz`.
+- **Name**: `ddns-go`
+- **Port**: `9876` (web configuration UI)
+- **Service command**:
+
+```shell
+cd ddns-go
+chmod +x ./ddns-go
+if [ ! -f ddns_go_config.yaml ]; then touch ddns_go_config.yaml; fi
+# add -skipVerify to skip certificate verification
+./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5
+```
+
+
+## File Storage
+
+### Syncthing file sync
 
 - **About**: open-source multi-device file sync over P2P with no public IP and a built-in web UI. A Termux version is also available in [Termux Service](/en/guide/termux).
 - **Download**: [syncthing/syncthing](https://github.com/syncthing/syncthing). Get the latest `syncthing-linux-arm64-vX.X.X.tar.gz`.
@@ -469,7 +444,7 @@ chmod +x ./syncthing
 ./syncthing --home ./
 ```
 
-## OpenList file listing service
+### OpenList file listing service
 
 - **About**: a fork of AList that aggregates cloud drives and local storage into one file listing service. A Termux version is also available in [Termux Service](/en/guide/termux).
 - **Download**: [OpenListTeam/OpenList](https://github.com/OpenListTeam/OpenList). Get the latest `openlist-android-arm64.tar.gz`, an Android build. Extract it to get `openlist`.
@@ -483,7 +458,140 @@ chmod +x ./openlist
 ./openlist server
 ```
 
-## Daidai Panel scheduled-task panel
+### gosamba SMB file server
+
+- **About**: an SMB2/SMB3 file server written in pure Go. One static binary supports NTLMv2 authentication, SMB3 encryption and mDNS discovery. Share phone storage with Windows, macOS and iOS clients.
+- **Download**: get `gosamba-v<version>-linux-arm64` from the Releases of [ahmetozer/gosamba](https://github.com/ahmetozer/gosamba). It is a single file, no extraction needed.
+- **Name**: `gosamba`
+- **Port**: `445`
+- **Service command**:
+
+```shell
+cd gosamba
+# If the downloaded version is v.X.Y.Z, replace 1.3.8 in the filenames below with that version
+chmod +x ./gosamba-v1.3.8-linux-arm64
+# Replace admin:password with your own username and password
+./gosamba-v1.3.8-linux-arm64 -l :445 -s /storage/emulated/0=public -u admin:password
+```
+
+::: warning
+**Note**: `-s <path>=<share-name>` sets a share folder and can be repeated. `-u <user>:<password>` defines an account. Add `--no-encryption` for older clients that do not handle encryption. On Windows, open `\\<phone-ip>\public`. On macOS, open `smb://<phone-ip>/public`.
+:::
+
+### rssmb SMB file server
+
+- **About**: an SMB2/3 file server written in pure Rust. One static binary of about 8 MB with no C library dependencies, AES-128-GCM encryption, NTLMv2 authentication, per-share read/write access lists and SIGHUP config reload.
+- **Download**: get `rssmb-v<version>-aarch64-unknown-linux-musl.tar.gz` from the Releases of [treeol/rssmb](https://github.com/treeol/rssmb) and extract `rssmb`.
+- **Name**: `rssmb`
+- **Port**: `445`
+- **Service command**: after extracting, copy the sample config and set its permissions before starting the server:
+
+```shell
+cd rssmb
+cp rssmb.example.toml rssmb.toml
+chmod 640 rssmb.toml
+chmod +x ./rssmb
+./rssmb --config ./rssmb.toml
+```
+
+::: details You can overwrite the initial rssmb.toml with the configuration below
+
+```toml
+# Bind address
+listen_addr = "0.0.0.0"
+# SMB port
+port = 445
+# Message signing. Windows 11 24H2 requires "required" by default.
+signing = "required"
+# Encryption. Set to "disabled" for older clients that do not handle encryption.
+encryption = "desired"
+# Allow anonymous guest logons
+guest_access = false
+# HTTP port for health checks and metrics
+health_port = 8080
+
+# Share name. "public" is an example.
+[shares.public]
+# Share display name
+name = "public"
+# Shared directory path
+path = "/storage/emulated/0"
+# Read-only
+read_only = false
+# Show in the share list
+browseable = true
+# Allow guest access
+guest_ok = false
+
+# Replace the values below with your own username and password
+[[users]]
+username = "admin"
+password = "password"
+```
+
+:::
+
+::: warning
+**Note**: run `./rssmb hash-password <password>` to generate an NT hash and put it in `nt_hash` instead of plaintext `password`. Set `encryption = "disabled"` for older clients that do not handle encryption. On Windows, open `\\<phone-ip>\public`. On macOS, open `smb://<phone-ip>/public`.
+:::
+
+
+## Media Management
+
+### Stash personal media library
+
+- **About**: a local media content management server with thumbnail generation, video preview, organization, tagging and metadata scraping
+- **Download**: [stashapp/stash](https://github.com/stashapp/stash). Get the latest `stash-linux-arm64v8`, a raw binary of about 87 MB. No extraction needed.
+  - [ffbinaries/ffbinaries-prebuilt](https://github.com/ffbinaries/ffbinaries-prebuilt). Download `ffmpeg-6.1-linux-arm-64.zip` and `ffprobe-6.1-linux-arm-64.zip`, then extract them into the stash folder.
+- **Name**: `stash`
+- **Port**: `9999`
+- **Service command**:
+
+```shell
+# if update checks fail, try Termux's CA certificate
+export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
+# comment out the next line when using ffmpeg installed from the resource downloads page; keep it for manually extracted ffmpeg
+export PATH=$PWD
+cd stash
+chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
+./stash-linux-arm64v8
+```
+
+
+## Utilities
+
+### Memos notes app
+
+- **About**: an open-source, lightweight, self-hostable notes / memo tool
+- **Download**: [usememos/memos](https://github.com/usememos/memos). Get the latest `memos_xxx_linux_arm64.tar.gz`.
+- **Name**: `memos`
+- **Port**: `5230`
+- **Service command**:
+
+```shell
+cd memos
+chmod +x ./memos
+# defaults to 8081 without --port
+./memos --port 5230
+```
+
+### Fast Note Sync sync server
+
+- **About**: the self-hosted server for the Obsidian multi-device realtime sync plugin Fast Note Sync, with history, backups and REST/MCP APIs
+- **Download**: [haierkeys/fast-note-sync-service](https://github.com/haierkeys/fast-note-sync-service) (a separate server repository; on the Obsidian side install the `fast-note-sync-vX.X.X.zip` plugin from [haierkeys/obsidian-fast-note-sync](https://github.com/haierkeys/obsidian-fast-note-sync), also available in the plugin marketplace). Get the latest `fast-note-sync-service-vX.X.X-linux-arm64.tar.gz`.
+- **Name**: `fast-note-sync-service`
+- **Port**: `9000`
+- **Service command**:
+
+```shell
+# use Termux's CA certificate to fix backups, update checks and related issues
+export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
+cd fast-note-sync-service
+chmod +x ./fast-note-sync-service
+./fast-note-sync-service run
+```
+
+### Daidai Panel scheduled-task panel
 
 - **About**: Daidai Panel, a lightweight scheduled-task panel built on Go and Vue3. It hosts multi-language scripts, subscriptions and environment variables, and is compatible with Qinglong.
 - **Download**: [linzixuanzz/daidai-panel](https://github.com/linzixuanzz/daidai-panel). Get the latest `daidai-linux-arm64.tar.gz` and extract it.
@@ -502,23 +610,7 @@ chmod +x ./daidai-panel-arm64
 ./daidai-panel-arm64
 ```
 
-## DDNS-Go dynamic DNS
-
-- **About**: automatically updates dynamic public IP changes into DNS records, supporting Alibaba Cloud, Tencent Cloud, Cloudflare and more
-- **Download**: [jeessy2/ddns-go](https://github.com/jeessy2/ddns-go). Get the latest `ddns-go_X.X.X_linux_arm64.tar.gz`.
-- **Name**: `ddns-go`
-- **Port**: `9876` (web configuration UI)
-- **Service command**:
-
-```shell
-cd ddns-go
-chmod +x ./ddns-go
-[ -f ddns_go_config.yaml ] || touch ddns_go_config.yaml
-# add -skipVerify to skip certificate verification
-./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5 -d
-```
-
-## Beszel lightweight monitoring
+### Beszel lightweight monitoring
 
 - **About**: an extremely lightweight server monitoring panel (CPU / memory / disk / network), single-file deployment, with agents for multi-machine monitoring
 - **Download**: [henrygd/beszel](https://github.com/henrygd/beszel). Get the latest `beszel_X.X.X_linux_arm64.tar.gz`.
@@ -533,7 +625,7 @@ chmod +x ./beszel
 ./beszel serve
 ```
 
-## Aria2 Next downloader
+### Aria2 Next downloader
 
 - **About**: a modern rebuild of aria2 that keeps aria2's command line, config files, session files and JSON-RPC compatibility while replacing the engine with mature libraries (libcurl / libtorrent and more); supports HTTP(S), SFTP, BitTorrent, ED2K, Metalink and HLS/DASH
 - **Download**: [AnInsomniacy/aria2-next](https://github.com/AnInsomniacy/aria2-next). Get the latest `aria2-next-X.X.X-android-arm64`, an Android 7.0+ ARM64 build. No extraction needed. Rename it to `aria2-next`.
@@ -551,7 +643,7 @@ chmod +x ./aria2-next
 **Note**: replace the sample secret with your own strong secret. Do not copy it as-is. RPC listens on localhost only by default. Add `--rpc-listen-all=true` for LAN access, and always pair public exposure with a strong secret. The `--state-dir` folder holds task state. Switching folders loses unfinished tasks. Keep `--dir` and the state folder fixed so tasks survive restarts.
 :::
 
-## OpenTodo task manager
+### OpenTodo task manager
 
 - **About**: an open-source, local-first task manager. One Go binary serves the web app, and one SQLite file holds the data. Idle memory use is about 20 MB.
 - **Download**: get `opentodo-linux-arm64` from the Releases of [OpenTodoApp/OpenTodo](https://github.com/OpenTodoApp/OpenTodo). It is a single file, no extraction needed.
@@ -568,5 +660,6 @@ chmod +x ./opentodo-linux-arm64
 ::: warning
 **Note**: the first visit to `http://127.0.0.1:8080` creates an account. On a public deployment, finish setup immediately or set `OPENTODO_SETUP_CODE=required`. Data lives in the `data/` folder under the working directory. Moving to another folder loses tasks.
 :::
+
 
 ## Coming soon

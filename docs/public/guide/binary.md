@@ -17,22 +17,10 @@
 - 下载文件前往对应仓库的 Releases 中下载
 - 若觉得服务好用，可以为对应仓库点 Star，支持作者继续发版
 
-## Memos 备忘录
 
-- **介绍**：一个开源、轻量、可自托管的备忘录/碎片化记录工具
-- **下载**：[usememos/memos](https://github.com/usememos/memos)，下载最新 `memos_xxx_linux_arm64.tar.gz`
-- **名称**：`memos`
-- **端口**：`5230`
-- **服务命令**：
+## AI 工具
 
-```shell
-cd memos
-chmod +x ./memos
-# 无 --port 参数时默认8081
-./memos --port 5230
-```
-
-## Magpie 本地 AI 网关路由
+### Magpie 本地 AI 网关路由
 
 - **介绍**：一个本地 AI 网关，用于集中管理和无缝切换各类 AI Agent 的底层模型，且支持插件、自动签到。
 - **下载**：[yetone/magpie](https://github.com/yetone/magpie)，下载最新 `magpie-cli-android-arm64`，无需解压
@@ -60,7 +48,7 @@ export MAGPIE_WEB_KEY="你的16位网页登录长密码"
 ./magpie-cli-android-arm64 web --no-open
 ```
 
-## WorkBuddy2API 网关面板
+### WorkBuddy2API 网关面板
 
 - **介绍**：把 WorkBuddy 账号提供的 AI 服务包装为 OpenAI 兼容 API 的多账号网关，自带 Web 管理面板
 - **下载**：[linguo2625469/workbuddy2api-panel 已停更](https://github.com/linguo2625469/workbuddy2api-panel) 或使用其Fork下游[misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel)，下载最新 `wb2api-panel-X.X.X-linux-arm64.tar.gz`（内含 `wb2api` 二进制与 `config.example.json`）
@@ -80,7 +68,10 @@ chmod +x ./wb2api
 **注意**：WorkBuddy2API 所属反代，因使用非官方客户端肯可能导致账号风控 / 封禁 ！！！请自行评估风险使用。首次启动会在同目录自动生成 `config.json`（含随机 `api_key`）日志中亦会展示。服务所需DNS配置，SvcHub 安装选择挂载 dns 解析配置
 :::
 
-## Mihomo 代理内核
+
+## 网络工具
+
+### Mihomo 代理内核
 
 - **介绍**：Clash Meta 内核，支持多协议代理与规则路由，配置文件驱动
 - **下载**：[MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)，下载最新 `mihomo-android-arm64-v8-vX.X.X.gz`（gzip 压缩，解压后重命名为 `mihomo`；另有 `mihomo-linux-arm64-vX.X.X.gz` 可用）
@@ -97,46 +88,9 @@ chmod +x ./mihomo
 # mihomo -f config.yaml
 ```
 
-## Stash 个人媒体库
+### EasyTier 异地组网
 
-- **介绍**：本地媒体内容管理服务器，支持生成缩略图、视频预览、整理、标记与元数据刮削
-- **下载**：[stashapp/stash](https://github.com/stashapp/stash)，下载最新 `stash-linux-arm64v8`（无后缀的原始二进制，约 87MB，无需解压）
-  - [ffbinaries/ffbinaries-prebuilt](https://github.com/ffbinaries/ffbinaries-prebuilt)，下载`ffmpeg-6.1-linux-arm-64.zip`和`ffprobe-6.1-linux-arm-64.zip` 解压放入stash文件夹
-- **名称**：`stash`
-- **端口**：`9999`
-- **服务命令**：  
-
-```shell
-# 若无法检查更新，可尝试使用 Termux 的CA证书
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
-# 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留
-export PATH=$PWD
-cd stash
-chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
-./stash-linux-arm64v8
-```
-
-
-
-## Fast Note Sync 笔记同步服务端
-
-- **介绍**：Obsidian 多端实时同步插件 Fast Note Sync 的私有部署服务端，支持历史版本、备份与 REST/MCP 接口
-- **下载**：[haierkeys/fast-note-sync-service](https://github.com/haierkeys/fast-note-sync-service)（服务端独立仓库；Obsidian 端装 [haierkeys/obsidian-fast-note-sync](https://github.com/haierkeys/obsidian-fast-note-sync) 的 `fast-note-sync-vX.X.X.zip` 插件，亦可在插件市场安装），下载最新 `fast-note-sync-service-vX.X.X-linux-arm64.tar.gz`
-- **名称**：`fast-note-sync-service`
-- **端口**：`9000`
-- **服务命令**：
-
-```shell
-# 使用 Termux 的CA证书解决备份、更新检查等问题
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
-cd fast-note-sync-service
-chmod +x ./fast-note-sync-service
-./fast-note-sync-service run
-```
-
-## EasyTier 异地组网
-
-- **介绍**：去中心化 Mesh VPN 内核，P2P 打洞组建虚拟局域网，支持多协议与公共中继节点
+- **介绍**：去中心化 Mesh 组网内核，P2P 打洞组建虚拟局域网，支持多协议与公共中继节点
 - **下载**：[EasyTier/EasyTier](https://github.com/EasyTier/EasyTier)，下载最新 `easytier-linux-aarch64-vX.X.X.zip`（内含 `easytier-core` 内核与 `easytier-cli` 管理工具）
 - **名称**：`easytier`
 - **端口**：`11010`（TCP/UDP 监听，无 Web 页，端口仅作标识，也可不填）
@@ -458,7 +412,26 @@ esac
 
 
 
-## Syncthing 文件同步
+### DDNS-Go 动态域名
+
+- **介绍**：自动把动态公网 IP 更新到域名解析记录，支持阿里云、腾讯云、Cloudflare 等多家服务商
+- **下载**：[jeessy2/ddns-go](https://github.com/jeessy2/ddns-go)，下载最新 `ddns-go_X.X.X_linux_arm64.tar.gz`
+- **名称**：`ddns-go`
+- **端口**：`9876`（Web 配置界面）
+- **服务命令**：
+
+```shell
+cd ddns-go
+chmod +x ./ddns-go
+if [ ! -f ddns_go_config.yaml ]; then touch ddns_go_config.yaml; fi
+# 若需跳过证书验证添加 -skipVerify 参数
+./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5
+```
+
+
+## 文件存储
+
+### Syncthing 文件同步
 
 - **介绍**：开源多端文件实时同步，P2P 直连、无需公网 IP，自带 Web 管理界面 （也可用 Termux 版，见 [Termux 服务](/guide/termux)）
 - **下载**：[syncthing/syncthing](https://github.com/syncthing/syncthing)，下载最新 `syncthing-linux-arm64-vX.X.X.tar.gz`
@@ -472,7 +445,7 @@ chmod +x ./syncthing
 ./syncthing --home ./
 ```
 
-## OpenList 网盘服务
+### OpenList 网盘服务
 
 - **介绍**：AList 的分支，把多家网盘与本地存储聚合为一个统一文件列表服务（也可用 Termux 版，见 [Termux 服务](/guide/termux)）
 - **下载**：[OpenListTeam/OpenList](https://github.com/OpenListTeam/OpenList)，下载最新 `openlist-android-arm64.tar.gz`（Android 专用构建，解压得 `openlist`）
@@ -486,7 +459,142 @@ chmod +x ./openlist
 ./openlist server
 ```
 
-## Daidai Panel 定时任务面板
+### gosamba SMB 文件服务
+
+- **介绍**：纯 Go 编写的 SMB2/SMB3 文件服务端，单个静态二进制，支持 NTLMv2 认证、SMB3 加密与 mDNS 发现，可把手机存储共享给 Windows、macOS、iOS 客户端
+- **下载**：[ahmetozer/gosamba](https://github.com/ahmetozer/gosamba) 的 Releases，下载 `gosamba-v<版本>-linux-arm64`（单文件，无需解压）
+- **名称**：`gosamba`
+- **端口**：`445`
+- **服务命令**：
+
+```shell
+cd gosamba
+# 下载所得版本为 v.X.Y.Z 时，把下方文件名中的 1.3.8 换成对应版本号
+chmod +x ./gosamba-v1.3.8-linux-arm64
+# admin:password 换成你的账户名密码
+./gosamba-v1.3.8-linux-arm64 -l :445 -s /storage/emulated/0=public -u admin:password
+```
+
+::: warning
+**注意**：`-s <路径>=<共享名>` 指定共享目录，可重复添加；`-u <用户>:<密码>` 定义账号。兼容不支持加密的旧客户端加 `--no-encryption`。Windows 访问 `\\<手机IP>\public`，macOS 访问 `smb://<手机IP>/public`。
+:::
+
+### rssmb SMB 文件服务
+
+- **介绍**：纯 Rust 编写的 SMB2/3 文件服务端，单静态二进制约 8 MB，无 C 库依赖，支持 AES-128-GCM 加密、NTLMv2 认证、按共享读写权限控制与 SIGHUP 热重载配置
+- **下载**：[treeol/rssmb](https://github.com/treeol/rssmb) 的 Releases，下载 `rssmb-v<版本>-aarch64-unknown-linux-musl.tar.gz`，解压取 `rssmb`
+- **名称**：`rssmb`
+- **端口**：`445`
+- **服务命令**：解压后先在目录内复制配置并设权限，再启动服务：
+
+```shell
+cd rssmb
+cp rssmb.example.toml rssmb.toml
+chmod 640 rssmb.toml
+chmod +x ./rssmb
+./rssmb --config ./rssmb.toml
+```
+
+::: details 可使用如下配置覆盖初始 rssmb.toml
+
+```toml
+# 监听地址
+listen_addr = "0.0.0.0"
+# SMB 端口
+port = 445
+# 消息签名：required 为 Windows 11 24H2 默认要求
+signing = "required"
+# 加密：兼容不支持加密的旧客户端改为 disabled
+encryption = "desired"
+# 允许匿名访客登录
+guest_access = false
+# 健康检查与指标 HTTP 端口
+health_port = 8080
+
+# 共享名，public 为示例
+[shares.public]
+# 共享显示名称
+name = "public"
+# 共享目录路径
+path = "/storage/emulated/0"
+# 只读
+read_only = false
+# 在共享列表中可见
+browseable = true
+# 允许访客访问
+guest_ok = false
+
+# 修改以下为所需的用户名及密码
+[[users]]
+username = "admin"
+password = "password"
+```
+
+:::
+
+::: warning
+**注意**：改密码可用 `./rssmb hash-password <密码>` 生成 NT 哈希填入 `nt_hash`，替代明文 `password`。兼容不支持加密的旧客户端把 `encryption` 改为 `disabled`。Windows 访问 `\\<手机IP>\public`，macOS 访问 `smb://<手机IP>/public`。
+:::
+
+
+## 媒体管理
+
+### Stash 个人媒体库
+
+- **介绍**：本地媒体内容管理服务器，支持生成缩略图、视频预览、整理、标记与元数据刮削
+- **下载**：[stashapp/stash](https://github.com/stashapp/stash)，下载最新 `stash-linux-arm64v8`（无后缀的原始二进制，约 87MB，无需解压）
+  - [ffbinaries/ffbinaries-prebuilt](https://github.com/ffbinaries/ffbinaries-prebuilt)，下载`ffmpeg-6.1-linux-arm-64.zip`和`ffprobe-6.1-linux-arm-64.zip` 解压放入stash文件夹
+- **名称**：`stash`
+- **端口**：`9999`
+- **服务命令**：  
+
+```shell
+# 若无法检查更新，可尝试使用 Termux 的CA证书
+export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
+# 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留
+export PATH=$PWD
+cd stash
+chmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe
+./stash-linux-arm64v8
+```
+
+
+
+
+## 实用工具
+
+### Memos 备忘录
+
+- **介绍**：一个开源、轻量、可自托管的备忘录/碎片化记录工具
+- **下载**：[usememos/memos](https://github.com/usememos/memos)，下载最新 `memos_xxx_linux_arm64.tar.gz`
+- **名称**：`memos`
+- **端口**：`5230`
+- **服务命令**：
+
+```shell
+cd memos
+chmod +x ./memos
+# 无 --port 参数时默认8081
+./memos --port 5230
+```
+
+### Fast Note Sync 笔记同步服务端
+
+- **介绍**：Obsidian 多端实时同步插件 Fast Note Sync 的私有部署服务端，支持历史版本、备份与 REST/MCP 接口
+- **下载**：[haierkeys/fast-note-sync-service](https://github.com/haierkeys/fast-note-sync-service)（服务端独立仓库；Obsidian 端装 [haierkeys/obsidian-fast-note-sync](https://github.com/haierkeys/obsidian-fast-note-sync) 的 `fast-note-sync-vX.X.X.zip` 插件，亦可在插件市场安装），下载最新 `fast-note-sync-service-vX.X.X-linux-arm64.tar.gz`
+- **名称**：`fast-note-sync-service`
+- **端口**：`9000`
+- **服务命令**：
+
+```shell
+# 使用 Termux 的CA证书解决备份、更新检查等问题
+export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
+cd fast-note-sync-service
+chmod +x ./fast-note-sync-service
+./fast-note-sync-service run
+```
+
+### Daidai Panel 定时任务面板
 
 - **介绍**：Go + Vue3 的轻量定时任务管理面板呆呆面板，多语言脚本托管、订阅管理、环境变量，兼容青龙
 - **下载**：[linzixuanzz/daidai-panel](https://github.com/linzixuanzz/daidai-panel)，下载最新 `daidai-linux-arm64.tar.gz`；解压
@@ -505,23 +613,7 @@ chmod +x ./daidai-panel-arm64
 ./daidai-panel-arm64
 ```
 
-## DDNS-Go 动态域名
-
-- **介绍**：自动把动态公网 IP 更新到域名解析记录，支持阿里云、腾讯云、Cloudflare 等多家服务商
-- **下载**：[jeessy2/ddns-go](https://github.com/jeessy2/ddns-go)，下载最新 `ddns-go_X.X.X_linux_arm64.tar.gz`
-- **名称**：`ddns-go`
-- **端口**：`9876`（Web 配置界面）
-- **服务命令**：
-
-```shell
-cd ddns-go
-chmod +x ./ddns-go
-[ -f ddns_go_config.yaml ] || touch ddns_go_config.yaml
-# 若需跳过证书验证添加 -skipVerify 参数
-./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5 -d
-```
-
-## Beszel 轻量监控面板
+### Beszel 轻量监控面板
 
 - **介绍**：极轻量的服务器监控面板（CPU/内存/磁盘/网络），单文件部署，可配 agent 监控多机
 - **下载**：[henrygd/beszel](https://github.com/henrygd/beszel)，下载最新 `beszel_X.X.X_linux_arm64.tar.gz`
@@ -536,7 +628,7 @@ chmod +x ./beszel
 ./beszel serve
 ```
 
-## Aria2 Next 下载器
+### Aria2 Next 下载器
 
 - **介绍**：aria2 的现代化重制版，保留 aria2 的命令行、配置文件、会话与 JSON-RPC 兼容性，底层引擎换成 libcurl / libtorrent 等成熟库，支持 HTTP(S)、SFTP、BitTorrent、ED2K、Metalink、HLS/DASH
 - **下载**：[AnInsomniacy/aria2-next](https://github.com/AnInsomniacy/aria2-next)，下载最新 `aria2-next-X.X.X-android-arm64`（Android 7.0+ ARM64 专用，无需解压），重命名为 `aria2-next`
@@ -554,7 +646,7 @@ chmod +x ./aria2-next
 **注意**：示例密钥**必须**改成自己的强密钥，不要直接照抄。RPC 默认仅监听本机，需要局域网访问时加 `--rpc-listen-all=true`，公网暴露务必配合强密钥。任务状态保存在 `--state-dir` 指定的目录，换目录会丢失未完成任务；下载目录 `--dir` 与状态目录建议固定，避免重启后任务失联。
 :::
 
-## OpenTodo 任务管理
+### OpenTodo 任务管理
 
 - **介绍**：开源、本地优先的任务管理服务端，单 Go 二进制内置 Web 应用，数据存于单个 SQLite 文件，空闲内存约 20 MB
 - **下载**：[OpenTodoApp/OpenTodo](https://github.com/OpenTodoApp/OpenTodo) 的 Releases，下载 `opentodo-linux-arm64`（单文件，无需解压）
@@ -571,5 +663,6 @@ chmod +x ./opentodo-linux-arm64
 ::: warning
 **注意**：首次访问 `http://127.0.0.1:8080` 会创建账号，公网部署请立即完成初始化或设置 `OPENTODO_SETUP_CODE=required`。数据保存在当前目录的 `data/`，换目录会丢失任务。
 :::
+
 
 ## 敬请期待

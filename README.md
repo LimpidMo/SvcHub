@@ -19,10 +19,13 @@
       <img src="https://img.shields.io/badge/Language-Shell-green?style=flat-square&logo=gnubash&logoColor=white" alt="Shell" />
     </a>
     <a href="https://kernelsu.org">
-      <img src="https://img.shields.io/badge/Root-KernelSU/Magisk/Apatch-blue?style=flat-square" alt="" />
+      <img src="https://img.shields.io/badge/Root-KernelSU%20/%20Magisk%20/%20Apatch-blue?style=flat-square" alt="Root" />
     </a>
     <a href="https://github.com/LimpidMo/SvcHub/blob/master/LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="License" />
+    </a>
+    <a href="https://t.me/mkbkhouse">
+      <img src="https://img.shields.io/badge/Telegram-mkbkhouse-blue?style=flat-square&logo=telegram" alt="Telegram" />
     </a>
     <a href="https://github.com/LimpidMo/SvcHub/releases">
       <img src="https://img.shields.io/github/downloads/LimpidMo/SvcHub/total?style=social" alt="Downloads" />
@@ -46,8 +49,8 @@
 | 服务状态 | 服务配置 | 功能设置|
 |---------|---------|---------|
 | ![服务状态](docs/public/images/01-status.png) | ![服务配置](docs/public/images/02-config.png) | ![功能设置](docs/public/images/03-settings.png) |
-| 启停策略 | 二进制更新 | 配置编辑 |
-| ![启停策略](docs/public/images/04-start_stop.png) | ![二进制更新](docs/public/images/05-update.png) | ![配置编辑](docs/public/images/06-config_edit.png) |
+| 启停策略 | 二进制更新 | 资源下载 |
+| ![启停策略](docs/public/images/04-start_stop.png) | ![二进制更新](docs/public/images/05-update.png) | ![资源下载](docs/public/images/06-resource.png) |
 </div>
 
 ## 核心功能
@@ -80,12 +83,21 @@
 **指南**
 
 - [简介](https://limpidmo.github.io/SvcHub/guide/) — 模块定位与基本概念
+- [服务配置示例](https://limpidmo.github.io/SvcHub/guide/examples) — Termux 服务与二进制服务配置范例
+- [注意事项](https://limpidmo.github.io/SvcHub/guide/notes) · [常见问题](https://limpidmo.github.io/SvcHub/guide/faq) — 使用须知与排错
+
+**功能介绍**
+
 - [启停功能](https://limpidmo.github.io/SvcHub/guide/features) — 定时 / 亮屏 / Wi-Fi 启停与优先级
 - [巡检保活](https://limpidmo.github.io/SvcHub/guide/keepalive) — 巡检间隔与服务保活机制
-- [服务配置示例](https://limpidmo.github.io/SvcHub/guide/examples) — Termux 服务与二进制服务配置范例
+
+**服务配置参考**
+
 - [Termux 服务](https://limpidmo.github.io/SvcHub/guide/termux) · [二进制服务](https://limpidmo.github.io/SvcHub/guide/binary) — 两类服务的配置参考
 - [更新配置](https://limpidmo.github.io/SvcHub/guide/update) — 二进制服务更新 JSON 配置
-- [注意事项](https://limpidmo.github.io/SvcHub/guide/notes) · [常见问题](https://limpidmo.github.io/SvcHub/guide/faq) — 使用须知与排错
+
+**其他**
+
 - [更新日志](https://limpidmo.github.io/SvcHub/guide/changelog) — 各版本变更记录
 
 **开发**

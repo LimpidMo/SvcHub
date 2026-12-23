@@ -21,8 +21,8 @@ SvcHub 是一个 KernelSU / Magisk / APatch 通用 Root 模块，用于**开机�
 | 服务状态 | 服务配置 | 功能设置 |
 |---------|---------|---------|
 | ![服务状态](../images/01-status.png) | ![服务配置](../images/02-config.png) | ![功能设置](../images/03-settings.png) |
-| 启停功能 | 二进制更新 | 配置编辑 |
-| ![启停功能](../images/04-start_stop.png) | ![二进制更新](../images/05-update.png) | ![配置编辑](../images/06-config_edit.png) |
+| 启停功能 | 二进制更新 | 资源下载 |
+| ![启停功能](../images/04-start_stop.png) | ![二进制更新](../images/05-update.png) | ![资源下载](../images/06-resource.png) |
 
 ## 快速开始
 

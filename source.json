@@ -38,7 +38,7 @@
     "author": "misakano7545",
     "desc": "WorkBuddy 多账号 OpenAI 兼容 API 网关",
     "repo": "misakano7545/workbuddy2api-panel",
-    "asset": "wb2api-panel-{*}-linux-arm64.zip",
+    "asset": "wb2api-panel-{ver}-linux-arm64.zip",
     "mode": "unzip",
     "import": {
       "kind": "binary",
@@ -55,7 +55,7 @@
     "author": "MetaCubeX",
     "desc": "Clash Meta 内核，支持多协议代理与规则路由",
     "repo": "MetaCubeX/mihomo",
-    "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+    "asset": "mihomo-android-arm64-v8-{tag}.gz",
     "mode": "unzip",
     "import": {
       "kind": "binary",
@@ -104,9 +104,9 @@
   {
     "name": "easytier",
     "author": "EasyTier",
-    "desc": "去中心化 Mesh VPN 内核，P2P 打洞组建虚拟局域网",
+    "desc": "去中心化 Mesh 组网内核，P2P 打洞组建虚拟局域网",
     "repo": "EasyTier/EasyTier",
-    "asset": "easytier-linux-aarch64-v{ver}.zip",
+    "asset": "easytier-linux-aarch64-{tag}.zip",
     "mode": "unzip",
     "import": {
       "kind": "binary",
@@ -123,7 +123,7 @@
     "author": "syncthing",
     "desc": "开源多端文件同步，P2P 直连无需公网 IP",
     "repo": "syncthing/syncthing",
-    "asset": "syncthing-linux-arm64-v{ver}.tar.gz",
+    "asset": "syncthing-linux-arm64-{tag}.tar.gz",
     "mode": "unzip",
     "import": {
       "kind": "binary",
@@ -148,6 +148,40 @@
       "port": "5244",
       "auto": true,
       "cmd": "cd openlist\nchmod +x ./openlist\n./openlist server",
+      "cfg": "",
+      "end": ""
+    }
+  },
+  {
+    "name": "gosamba",
+    "author": "ahmetozer",
+    "desc": "纯 Go 编写的 SMB2/SMB3 文件服务端",
+    "repo": "ahmetozer/gosamba",
+    "asset": "gosamba-{tag}-linux-arm64",
+    "mode": "raw",
+    "import": {
+      "kind": "binary",
+      "name": "gosamba",
+      "port": "445",
+      "auto": true,
+      "cmd": "cd gosamba\n# 下载所得版本为 v.X.Y.Z 时，把下方文件名中的 1.3.8 换成对应版本号\nchmod +x ./gosamba-v1.3.8-linux-arm64\n# admin:password 换成你的账户名密码\n./gosamba-v1.3.8-linux-arm64 -l :445 -s /storage/emulated/0=public -u admin:password",
+      "cfg": "",
+      "end": ""
+    }
+  },
+  {
+    "name": "rssmb",
+    "author": "treeol",
+    "desc": "纯 Rust 编写的 SMB2/3 文件服务端",
+    "repo": "treeol/rssmb",
+    "asset": "rssmb-{tag}-aarch64-unknown-linux-musl.tar.gz",
+    "mode": "unzip",
+    "import": {
+      "kind": "binary",
+      "name": "rssmb",
+      "port": "445",
+      "auto": true,
+      "cmd": "cd rssmb\nif [ ! -f rssmb.toml ]; then cp rssmb.example.toml rssmb.toml; fi\nchmod 640 rssmb.toml\nchmod +x ./rssmb\n./rssmb --config ./rssmb.toml",
       "cfg": "",
       "end": ""
     }
@@ -181,7 +215,7 @@
       "name": "ddns-go",
       "port": "9876",
       "auto": true,
-      "cmd": "cd ddns-go\nchmod +x ./ddns-go\n[ -f ddns_go_config.yaml ] || touch ddns_go_config.yaml\n./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5 -d",
+      "cmd": "cd ddns-go\nchmod +x ./ddns-go\nif [ ! -f ddns_go_config.yaml ]; then touch ddns_go_config.yaml; fi\n./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5",
       "cfg": "",
       "end": ""
     }

@@ -18,7 +18,7 @@ Auto update and linked services are off by default in these configs. After impor
 |---|---|---|
 | `name` | Yes | Entry name, `A-Z a-z 0-9 . _ -` only; also used to match the linked service |
 | `repo` | Yes | GitHub repository as `owner/repo` |
-| `asset` | Yes | Release asset filename; supports `{ver}` (version without leading v), `{tag}` (full tag) and `{*}` wildcard |
+| `asset` | Yes | Release asset filename; supports `{ver}` (version without leading v, use when the filename has no v), `{tag}` (full tag, use when the filename contains v) and `{*}` wildcard |
 | `target` | Yes | Target file path relative to the service directory (e.g. `./memos/memos`); must not start with `/` or contain `..` |
 | `mode` | No | Extraction mode: `unzip` extracts into the target's folder (default), `raw` when the download is the binary itself; legacy `file`/`dir` entries are treated as `unzip` |
 | `svc` | No | Linked binary service name; it is stopped, started and probed during updates; leave empty to replace files only |
@@ -65,7 +65,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
 {
   "name": "easytier",
   "repo": "EasyTier/EasyTier",
-  "asset": "easytier-linux-aarch64-v{ver}.zip",
+  "asset": "easytier-linux-aarch64-{tag}.zip",
   "target": "./easytier/easytier-core",
   "mode": "unzip",
   "svc": "",
@@ -110,7 +110,7 @@ SvcHub records installed and latest versions automatically. You do not need to f
 {
   "name": "mihomo",
   "repo": "MetaCubeX/mihomo",
-  "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+  "asset": "mihomo-android-arm64-v8-{tag}.gz",
   "target": "./mihomo/mihomo",
   "mode": "unzip",
   "svc": "",
@@ -148,7 +148,7 @@ Import everything at once:
   {
     "name": "easytier",
     "repo": "EasyTier/EasyTier",
-    "asset": "easytier-linux-aarch64-v{ver}.zip",
+    "asset": "easytier-linux-aarch64-{tag}.zip",
     "target": "./easytier/easytier-core",
     "mode": "unzip",
     "svc": "",
@@ -168,7 +168,7 @@ Import everything at once:
   {
     "name": "mihomo",
     "repo": "MetaCubeX/mihomo",
-    "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+    "asset": "mihomo-android-arm64-v8-{tag}.gz",
     "target": "./mihomo/mihomo",
     "mode": "unzip",
     "svc": "",

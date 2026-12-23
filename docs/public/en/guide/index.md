@@ -21,8 +21,8 @@ Note: Starting a service inside Termux does not start the Termux background app;
 | Service Status | Service Config | Settings |
 |---------|---------|---------|
 | ![Service status](../../images/01-status.png) | ![Service config](../../images/02-config.png) | ![Settings](../../images/03-settings.png) |
-| Start/Stop Features | Update | Service Logs |
-| ![Start/stop](../../images/04-start_stop.png) | ![Update](../../images/05-update.png) | ![Logs](../../images/06-log.png) |
+| Start/Stop Features | Update | Resource Downloads |
+| ![Start/stop](../../images/04-start_stop.png) | ![Update](../../images/05-update.png) | ![Resource downloads](../../images/06-resource.png) |
 
 ## Getting Started
 

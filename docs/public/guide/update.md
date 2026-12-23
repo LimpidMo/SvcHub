@@ -18,7 +18,7 @@
 |---|---|---|
 | `name` | 是 | 条目名，仅 `A-Z a-z 0-9 . _ -`，同时用于匹配关联服务 |
 | `repo` | 是 | GitHub 仓库，格式 `owner/repo` |
-| `asset` | 是 | Release 资产文件名，支持 `{ver}`（去前导 v 的版本号）、`{tag}`（完整 tag）与 `{*}` 通配 |
+| `asset` | 是 | Release 资产文件名，支持 `{ver}`（去前导 v 的版本号，资产名不含 v 时用）、`{tag}`（完整 tag，资产名含 v 时用）与 `{*}` 通配 |
 | `target` | 是 | 目标文件路径，相对服务目录（如 `./memos/memos`），不能以 `/` 开头或包含 `..` |
 | `mode` | 否 | 解包方式：`unzip` 解压并入目标所在目录（默认）、`raw` 下载即二进制；旧 `file`/`dir` 配置自动按 `unzip` 处理 |
 | `svc` | 否 | 关联的二进制服务名，更新时自动停启并探活，留空只替换文件 |
@@ -65,7 +65,7 @@
 {
   "name": "easytier",
   "repo": "EasyTier/EasyTier",
-  "asset": "easytier-linux-aarch64-v{ver}.zip",
+  "asset": "easytier-linux-aarch64-{tag}.zip",
   "target": "./easytier/easytier-core",
   "mode": "unzip",
   "svc": "",
@@ -110,7 +110,7 @@
 {
   "name": "mihomo",
   "repo": "MetaCubeX/mihomo",
-  "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+  "asset": "mihomo-android-arm64-v8-{tag}.gz",
   "target": "./mihomo/mihomo",
   "mode": "unzip",
   "svc": "",
@@ -148,7 +148,7 @@
   {
     "name": "easytier",
     "repo": "EasyTier/EasyTier",
-    "asset": "easytier-linux-aarch64-v{ver}.zip",
+    "asset": "easytier-linux-aarch64-{tag}.zip",
     "target": "./easytier/easytier-core",
     "mode": "unzip",
     "svc": "",
@@ -168,7 +168,7 @@
   {
     "name": "mihomo",
     "repo": "MetaCubeX/mihomo",
-    "asset": "mihomo-android-arm64-v8-v{ver}.gz",
+    "asset": "mihomo-android-arm64-v8-{tag}.gz",
     "target": "./mihomo/mihomo",
     "mode": "unzip",
     "svc": "",

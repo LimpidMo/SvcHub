@@ -16,10 +16,13 @@
       <img src="https://img.shields.io/badge/Language-Shell-green?style=flat-square&logo=gnubash&logoColor=white" alt="Shell" />
     </a>
     <a href="https://kernelsu.org">
-      <img src="https://img.shields.io/badge/Root-KernelSU/Magisk/Apatch-blue?style=flat-square" alt="" />
+      <img src="https://img.shields.io/badge/Root-KernelSU%20/%20Magisk%20/%20Apatch-blue?style=flat-square" alt="Root" />
     </a>
     <a href="https://github.com/LimpidMo/SvcHub/blob/master/LICENSE">
       <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="License" />
+    </a>
+    <a href="https://t.me/mkbkhouse">
+      <img src="https://img.shields.io/badge/Telegram-mkbkhouse-blue?style=flat-square&logo=telegram" alt="Telegram" />
     </a>
     <a href="https://github.com/LimpidMo/SvcHub/releases">
       <img src="https://img.shields.io/github/downloads/LimpidMo/SvcHub/total?style=social" alt="Downloads" />
@@ -43,8 +46,8 @@
 | Service Status | Service Config | Settings |
 |---------|---------|---------|
 | ![Service status](docs/public/images/01-status.png) | ![Service config](docs/public/images/02-config.png) | ![Settings](docs/public/images/03-settings.png) |
-| Start/Stop Strategy | Binary Update | File Edit |
-| ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png) | ![Config Edit](docs/public/images/06-config_edit.png) |
+| Start/Stop Strategy | Binary Update | Resource Downloads |
+| ![Start/stop](docs/public/images/04-start_stop.png) | ![Update](docs/public/images/05-update.png) | ![Resource downloads](docs/public/images/06-resource.png) |
 </div>
 
 ## Core features
@@ -78,12 +81,21 @@ Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https:
 **Guide**
 
 - [Introduction](https://limpidmo.github.io/SvcHub/en/guide/) explains the module's scope and core concepts.
+- [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) shows Termux and binary service configurations.
+- [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) and [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) cover usage notes and troubleshooting.
+
+**Features**
+
 - [Start/Stop Services](https://limpidmo.github.io/SvcHub/en/guide/features) covers scheduled, screen and Wi-Fi control, plus priority.
 - [Patrol Keep-alive](https://limpidmo.github.io/SvcHub/en/guide/keepalive) explains patrol intervals and service revival.
-- [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) shows Termux and binary service configurations.
+
+**Service Configuration**
+
 - [Termux Service](https://limpidmo.github.io/SvcHub/en/guide/termux) and [Binary Service](https://limpidmo.github.io/SvcHub/en/guide/binary) are the configuration references.
 - [Update Config](https://limpidmo.github.io/SvcHub/en/guide/update) holds binary update JSON configs.
-- [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) and [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) cover usage notes and troubleshooting.
+
+**Other**
+
 - [Changelog](https://limpidmo.github.io/SvcHub/guide/changelog) lists release changes.
 
 **Development**

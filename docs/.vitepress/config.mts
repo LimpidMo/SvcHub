@@ -41,11 +41,16 @@ export default defineConfig({
               text: '指南',
               items: [
                 { text: '简介', link: '/guide/' },
-                { text: '启停功能', link: '/guide/features' },
-                { text: '巡检保活', link: '/guide/keepalive' },
                 { text: '服务配置示例', link: '/guide/examples' },
                 { text: '注意事项', link: '/guide/notes' },
                 { text: '常见问题', link: '/guide/faq' }
+              ]
+            },
+            {
+              text: '功能介绍',
+              items: [
+                { text: '启停功能', link: '/guide/features' },
+                { text: '巡检保活', link: '/guide/keepalive' }
               ]
             },
             {
@@ -104,11 +109,16 @@ export default defineConfig({
               text: 'Guide',
               items: [
                 { text: 'Introduction', link: '/en/guide/' },
-                { text: 'Start/Stop Services', link: '/en/guide/features' },
-                { text: 'Patrol Keep-alive', link: '/en/guide/keepalive' },
                 { text: 'Service Examples', link: '/en/guide/examples' },
                 { text: 'Notes', link: '/en/guide/notes' },
                 { text: 'FAQ', link: '/en/guide/faq' }
+              ]
+            },
+            {
+              text: 'Features',
+              items: [
+                { text: 'Start/Stop Services', link: '/en/guide/features' },
+                { text: 'Patrol Keep-alive', link: '/en/guide/keepalive' }
               ]
             },
             {
