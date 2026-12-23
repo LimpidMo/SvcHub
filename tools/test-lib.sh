@@ -449,7 +449,9 @@ check_false "cfg path mid dotdot" valid_cfg_path 'a/../b'
 check_false "cfg path pipe" valid_cfg_path 'a|b'
 check_false "cfg path double slash" valid_cfg_path 'a//b'
 check_false "cfg path trailing slash" valid_cfg_path 'dir/'
-check "row cfg field" 'conf/a.ini' "$(row_cfg_field 'svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null')"
+check "dec_js x7c pipe" 'echo a | grep b' "$(printf '%s' 'echo a \x7c grep b' | dec_js)"
+check "dec_js escaped x7c literal" '\x7c' "$(printf '%s' '\\x7c' | dec_js)"
+check "row cfg field" 'conf/a.ini' "$(row_cfg_field 'svc-a|80||true|echo a|echo end \x7c tee|conf/a.ini')"
 
 # ---------- 配置文件基准目录：termux 最上级为 files，兼容旧 home 相对路径 ----------
 mkdir -p "$TMP/files/home/conf" "$TMP/files/usr/etc/nginx"
@@ -473,23 +475,54 @@ check "cfg legacy real" "$(norm_path "$HOME_REAL/conf/a.ini")" "$(norm_path "$CF
 cfg_resolve_in_base termux "conf/none.ini"
 check "cfg missing rc" 3 "$?"
 
-# ---------- 服务项 schema 往返（cfg + end_cmd 含 |） ----------
-TERMUX_SERVICES='svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null'
-BINARY_SERVICES='svc-b||stop|echo b|cfgs/b.conf|false'
+# ---------- 服务项 schema 往返（新顺序 name|port|note|auto|cmd|end_cmd|cfg，管道符 \x7c，auto 布尔） ----------
+TERMUX_SERVICES='svc-a|80|my note|true|echo a \x7c tr a b|echo end \x7c tee /dev/null|conf/a.ini'
+BINARY_SERVICES='svc-b|||false|echo b||cfgs/b.conf'
 write_services || check "write_services rc" 0 1
 case "$(head -n 1 "$SERVICES_FILE")" in
-'# svc-v1.5.2'*) check "services marker" ok ok ;;
-*) check "services marker" '# svc-v1.5.2' "$(head -n 1 "$SERVICES_FILE")" ;;
+'# svc-v1.6.1'*) check "services marker" ok ok ;;
+*) check "services marker" '# svc-v1.6.1' "$(head -n 1 "$SERVICES_FILE")" ;;
+esac
+case "$(head -n 1 "$SERVICES_FILE")" in
+*'\x7c'*) check "services marker notes x7c" ok ok ;;
+*) check "services marker notes x7c" '\x7c' "$(head -n 1 "$SERVICES_FILE")" ;;
 esac
 TERMUX_SERVICES=""
 BINARY_SERVICES=""
 load_services
-check "termux row roundtrip" 'svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null' "$TERMUX_SERVICES"
-check "binary row roundtrip" 'svc-b||stop|echo b|cfgs/b.conf|false' "$BINARY_SERVICES"
-check "pick termux" 'svc-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null' "$(pick_termux svc-a)"
-check "pick binary" 'svc-b||stop|echo b|cfgs/b.conf|false' "$(pick_binary svc-b)"
+check "termux row roundtrip" 'svc-a|80|my note|true|echo a \x7c tr a b|echo end \x7c tee /dev/null|conf/a.ini' "$TERMUX_SERVICES"
+check "binary row roundtrip" 'svc-b|||false|echo b||cfgs/b.conf' "$BINARY_SERVICES"
+check "pick termux" 'svc-a|80|my note|true|echo a \x7c tr a b|echo end \x7c tee /dev/null|conf/a.ini' "$(pick_termux svc-a)"
+check "pick binary" 'svc-b|||false|echo b||cfgs/b.conf' "$(pick_binary svc-b)"
 
-# ---------- 旧 services.conf 迁移（v1.4.0 补空 cfg） ----------
+# ---------- 旧 services.conf 迁移（v1.5.4 重排 end/cfg + auto 布尔 + 裸|转义；v1.5.3 重排 note…） ----------
+cat > "$SERVICES_FILE" <<'SVCEOF'
+# svc-v1.5.4 type|name|port|note|auto|cmd|cfg|end_cmd
+termux|old-a|80|note-a|start|echo a|conf/a.ini|echo end | tee /dev/null
+# binary
+binary|old-b|||stop|echo b||echo end | sort
+SVCEOF
+load_services
+check "v154 termux migrate" 'old-a|80|note-a|true|echo a|echo end \x7c tee /dev/null|conf/a.ini' "$TERMUX_SERVICES"
+check "v154 binary migrate" 'old-b|||false|echo b|echo end \x7c sort|' "$BINARY_SERVICES"
+cat > "$SERVICES_FILE" <<'SVCEOF'
+# svc-v1.5.3 type|name|port|auto|cmd|cfg|note|end_cmd
+termux|old-a|80|start|echo a|conf/a.ini|old note|echo end | tee /dev/null
+# binary
+binary|old-b||stop|echo b|||
+SVCEOF
+load_services
+check "v153 termux migrate" 'old-a|80|old note|true|echo a|echo end \x7c tee /dev/null|conf/a.ini' "$TERMUX_SERVICES"
+check "v153 binary migrate" 'old-b|||false|echo b||' "$BINARY_SERVICES"
+cat > "$SERVICES_FILE" <<'SVCEOF'
+# svc-v1.5.2 type|name|port|auto|cmd|cfg|end_cmd
+termux|old-a|80|start|echo a|conf/a.ini|echo end | tee /dev/null
+# binary
+binary|old-b||stop|echo b||
+SVCEOF
+load_services
+check "v152 termux migrate" 'old-a|80||true|echo a|echo end \x7c tee /dev/null|conf/a.ini' "$TERMUX_SERVICES"
+check "v152 binary migrate" 'old-b|||false|echo b||' "$BINARY_SERVICES"
 cat > "$SERVICES_FILE" <<'SVCEOF'
 # svc-v1.4.0 type|name|port|auto|cmd|end_cmd
 termux|old-a|80|start|echo a|echo end | tee /dev/null
@@ -497,86 +530,145 @@ termux|old-a|80|start|echo a|echo end | tee /dev/null
 binary|old-b||stop|echo b|
 SVCEOF
 load_services
-check "v14 termux migrate" 'old-a|80|start|echo a||echo end | tee /dev/null' "$TERMUX_SERVICES"
-check "v14 binary migrate" 'old-b||stop|echo b||' "$BINARY_SERVICES"
+check "v14 termux migrate" 'old-a|80||true|echo a|echo end \x7c tee /dev/null|' "$TERMUX_SERVICES"
+check "v14 binary migrate" 'old-b|||false|echo b||' "$BINARY_SERVICES"
+cat > "$SERVICES_FILE" <<'SVCEOF'
+# svc-v1.3.6 type|name|port|auto|cmd
+termux|old-a|80|start|echo a | tr a b
+SVCEOF
+load_services
+check "v136 termux migrate" 'old-a|80||true|echo a \x7c tr a b||' "$TERMUX_SERVICES"
+cat > "$SERVICES_FILE" <<'SVCEOF'
+termux|old-a|80|extra|stop|echo a | tr a b
+SVCEOF
+load_services
+check "unmarked legacy migrate" 'old-a|80||false|echo a \x7c tr a b||' "$TERMUX_SERVICES"
 
-# ---------- 资源清单夹具（替换下载器，不访问外网） ----------
+# ---------- 资源清单：缓存读取 + 后台刷新任务（替换下载器，不访问外网） ----------
 cp "$ROOT/action.sh" "$TMP/action.sh"
 ACTION_SOURCED=1 . "$TMP/action.sh" || { echo "FAIL source action.sh"; exit 1; }
 mkdir -p "$UPDATE_TMPDIR"
 rm -rf "$RUNDIR/cache" "$LOG_DIR/bindl.log"
+for f in "$RUNDIR"/binlist_*; do [ -e "$f" ] && rm -f "$f"; done
 setting_var_set update_proxy_prefix 'https://proxy.test'
 write_settings
 LIST_FIXTURE='[{"name":"demo","repo":"o/r","asset":"demo-{ver}.tar.gz","mode":"unzip"}]'
+RUNTIME_FIXTURE='[{"name":"tool","desc":"demo","source":"github","repo":"o/r","asset":"tool-{ver}.tar.gz","mode":"unzip","bins":["tool"]}]'
+out=$(api_get_binlist)
+check "binlist cache empty" '{"success":true,"cached":false,"list":[]}' "$out"
 download_wget() {
 	case "$1" in
 	https://proxy.test/*) printf 'HTTP 状态码 503\n' > "$4"; return 1 ;;
 	*) printf '%s\n' "$LIST_FIXTURE" > "$2"; return 0 ;;
 	esac
 }
-out=$(api_get_binlist)
-check "binlist proxy fallback online" '{"success":true,"cached":false,"timeout":false,"list":[{"name":"demo","repo":"o/r","asset":"demo-{ver}.tar.gz","mode":"unzip"}]}' "$out"
+api_binlist_job service job-1
 check "binlist cache written" "$LIST_FIXTURE" "$(cat "$GITHUB_SOURCE_CACHE")"
-check "binlist single line" 1 "$(printf '%s\n' "$out" | wc -l | tr -d '[:space:]')"
+out=$(api_get_binlist)
+check "binlist cache read" "{\"success\":true,\"cached\":true,\"list\":$LIST_FIXTURE}" "$out"
+check "binlist cache single line" 1 "$(printf '%s\n' "$out" | wc -l | tr -d '[:space:]')"
+out=$(api_binlist_status service)
+case "$out" in
+*'"running":false'*'"job":"job-1"'*'"state":"updated"'*) check "binlist refresh updated status" ok ok ;;
+*) check "binlist refresh updated status" 'job-1 updated' "$out" ;;
+esac
+check "binlist status single line" 1 "$(printf '%s\n' "$out" | wc -l | tr -d '[:space:]')"
+check "binlist pid released" no "$([ -f "$RUNDIR/binlist_service.pid" ] && echo yes || echo no)"
+
+download_wget() { printf '%s\n' "$LIST_FIXTURE" > "$2"; return 0; }
+api_binlist_job service job-2
+out=$(api_binlist_status service)
+case "$out" in
+*'"job":"job-2"'*'"state":"unchanged"'*) check "binlist refresh unchanged status" ok ok ;;
+*) check "binlist refresh unchanged status" 'job-2 unchanged' "$out" ;;
+esac
 
 download_wget() { printf 'HTTP 状态码 503\n' > "$4"; return 1; }
+api_binlist_job service job-3
+out=$(api_binlist_status service)
+case "$out" in
+*'"job":"job-3"'*'"state":"failed"'*'"timeout":false'*) check "binlist failure with cache status" ok ok ;;
+*) check "binlist failure with cache status" 'failed' "$out" ;;
+esac
+check_true "binlist failure fallback logged" grep -q '在线获取服务清单失败' "$LOG_DIR/bindl.log"
 out=$(api_get_binlist)
 case "$out" in
-*'"cached":true'*'"name":"demo"'*) check "binlist cache fallback" ok ok ;;
-*) check "binlist cache fallback" 'cached demo' "$out" ;;
+*'"cached":true'*'"name":"demo"'*) check "binlist cache kept on failure" ok ok ;;
+*) check "binlist cache kept on failure" 'cache demo' "$out" ;;
 esac
-check_true "binlist cache fallback logged" grep -q '在线获取服务清单失败' "$LOG_DIR/bindl.log"
 
 download_wget() { return 124; }
-out=$(api_get_binlist)
+api_binlist_job service job-4
+out=$(api_binlist_status service)
 case "$out" in
-*'"timeout":true'*) check "binlist timeout flag" ok ok ;;
-*) check "binlist timeout flag" 'timeout true' "$out" ;;
+*'"job":"job-4"'*'"state":"failed"'*'"timeout":true'*) check "binlist timeout status" ok ok ;;
+*) check "binlist timeout status" 'timeout true' "$out" ;;
 esac
 check_true "binlist timeout logged" grep -q '在线获取服务清单超时' "$LOG_DIR/bindl.log"
 
 rm -rf "$RUNDIR/cache"
 download_wget() { printf 'HTTP 状态码 503\n' > "$4"; return 1; }
-out=$(api_get_binlist)
+api_binlist_job service job-5
+out=$(api_binlist_status service)
 case "$out" in
-*'"success":false'*) check "binlist no cache failure" ok ok ;;
-*) check "binlist no cache failure" 'success false' "$out" ;;
+*'"job":"job-5"'*'"state":"failed"'*) check "binlist no cache failure status" ok ok ;;
+*) check "binlist no cache failure status" 'failed' "$out" ;;
 esac
 check_true "binlist failure logged" grep -q '获取服务清单失败' "$LOG_DIR/bindl.log"
-setting_var_set update_proxy_prefix ''
-write_settings
+out=$(api_get_binlist)
+check "binlist no cache after failure" '{"success":true,"cached":false,"list":[]}' "$out"
 
-# 运行环境清单接口：同一拉取/缓存逻辑，kind=runtime 走 runtime 清单路径
-RUNTIME_FIXTURE='[{"name":"tool","desc":"demo","source":"github","repo":"o/r","asset":"tool-{ver}.tar.gz","mode":"unzip","bins":["tool"]}]'
+# 运行环境清单：独立缓存与状态，日志按类型区分
 download_wget() { printf '%s\n' "$RUNTIME_FIXTURE" > "$2"; return 0; }
+api_binlist_job runtime job-rt1
+check "runtime cache written" "$RUNTIME_FIXTURE" "$(cat "$GITHUB_RUNTIME_CACHE")"
 out=$(api_get_binlist runtime)
 case "$out" in
-*'"cached":false'*'"name":"tool"'*) check "runtime list online" ok ok ;;
-*) check "runtime list online" 'cached false tool' "$out" ;;
+*'"cached":true'*'"name":"tool"'*) check "runtime cache read" ok ok ;;
+*) check "runtime cache read" 'cached tool' "$out" ;;
 esac
-check "runtime list cache written" "$RUNTIME_FIXTURE" "$(cat "$GITHUB_RUNTIME_CACHE")"
+out=$(api_binlist_status runtime)
+case "$out" in
+*'"job":"job-rt1"'*'"state":"updated"'*) check "runtime refresh updated status" ok ok ;;
+*) check "runtime refresh updated status" 'updated' "$out" ;;
+esac
+
 download_wget() { printf 'HTTP 状态码 503\n' > "$4"; return 1; }
-out=$(api_get_binlist runtime)
+api_binlist_job runtime job-rt2
+out=$(api_binlist_status runtime)
 case "$out" in
-*'"cached":true'*'"name":"tool"'*) check "runtime list cache fallback" ok ok ;;
-*) check "runtime list cache fallback" 'cached tool' "$out" ;;
+*'"job":"job-rt2"'*'"state":"failed"'*) check "runtime failure status" ok ok ;;
+*) check "runtime failure status" 'failed' "$out" ;;
 esac
-check_true "runtime cache fallback logged" grep -q '在线获取运行环境清单失败' "$LOG_DIR/bindl.log"
+check_true "runtime fallback logged" grep -q '在线获取运行环境清单失败' "$LOG_DIR/bindl.log"
+
 download_wget() { return 124; }
-out=$(api_get_binlist runtime)
+api_binlist_job runtime job-rt3
+out=$(api_binlist_status runtime)
 case "$out" in
-*'"timeout":true'*) check "runtime timeout flag" ok ok ;;
-*) check "runtime timeout flag" 'timeout true' "$out" ;;
+*'"job":"job-rt3"'*'"timeout":true'*) check "runtime timeout status" ok ok ;;
+*) check "runtime timeout status" 'timeout true' "$out" ;;
 esac
 check_true "runtime timeout logged" grep -q '在线获取运行环境清单超时' "$LOG_DIR/bindl.log"
+
 rm -rf "$RUNDIR/cache"
 download_wget() { printf 'HTTP 状态码 503\n' > "$4"; return 1; }
-out=$(api_get_binlist runtime)
-case "$out" in
-*'"success":false'*) check "runtime list no cache failure" ok ok ;;
-*) check "runtime list no cache failure" 'success false' "$out" ;;
-esac
+api_binlist_job runtime job-rt4
 check_true "runtime failure logged" grep -q '获取运行环境清单失败' "$LOG_DIR/bindl.log"
+out=$(api_binlist_status runtime)
+case "$out" in
+*'"job":"job-rt4"'*'"state":"failed"'*) check "runtime no cache failure status" ok ok ;;
+*) check "runtime no cache failure status" 'failed' "$out" ;;
+esac
+
+for f in "$RUNDIR"/binlist_*; do [ -e "$f" ] && rm -f "$f"; done
+out=$(api_binlist_status service)
+case "$out" in
+*'"running":false'*'"state":"idle"'*) check "binlist status idle" ok ok ;;
+*) check "binlist status idle" 'idle' "$out" ;;
+esac
+setting_var_set update_proxy_prefix ''
+write_settings
 
 # ---------- 资源删除：服务删目录，运行环境删目录并清理包装命令 ----------
 SDEL="$TMP/serverdel"

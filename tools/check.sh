@@ -25,6 +25,14 @@ else
 	say "duplicate functions: ok"
 fi
 
+# 2b. 禁止裸竖线参数展开（设备 shell 下行为不同，会解析错位）
+BADPIPE=$(grep -nE '^[^#]*\$\{[^}]*\|[^}]*\}' "$ROOT"/*.sh "$ROOT"/lib/*.sh "$ROOT"/webroot/cgi-bin/*.cgi 2>/dev/null)
+if [ -n "$BADPIPE" ]; then
+	fail "bare pipe expansion: $(printf '%s' "$BADPIPE" | tr '\n' ' ')"
+else
+	say "pipe expansion: ok"
+fi
+
 # 3. lib 纯函数单测
 if sh "$ROOT/tools/test-lib.sh"; then
 	say "lib tests: ok"

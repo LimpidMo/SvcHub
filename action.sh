@@ -39,7 +39,7 @@ validate_name_list() {
 }
 
 # 服务行校验：合法输出空，非法输出首个非法行号（saveservices 指明行号共用）。
-# 单次 awk 完成全部校验；内存 6 段 name|port|auto|cmd|cfg|end_cmd，end_cmd 恒末段可含 |（从第 6 段重拼）。
+# 单次 awk 完成全部校验；内存 7 段 name|port|note|auto|cmd|end_cmd|cfg，字段内管道符以 \x7c 存储。
 validate_rows() {
 	awk '
 	function valid_name(s) { return s ~ /^[A-Za-z0-9._-]+$/ }
@@ -58,18 +58,17 @@ validate_rows() {
 		if ($0 == "") next
 		r++
 		if (r > 500) { printf "%s", r; exit }
-		if (NF < 6) { printf "%s", r; exit }
-		name = $1; port = $2; auto = $3; cmd = $4; cfg = $5
-		endcmd = $6
-		for (i = 7; i <= NF; i++) endcmd = endcmd "|" $i
+		if (NF != 7) { printf "%s", r; exit }
+		name = $1; port = $2; note = $3; auto = $4; cmd = $5; endcmd = $6; cfg = $7
 		if (!valid_name(name)) { printf "%s", r; exit }
 		if (cmd == "") { printf "%s", r; exit }
-		if (auto != "start" && auto != "stop") { printf "%s", r; exit }
+		if (auto != "true" && auto != "false") { printf "%s", r; exit }
 		if (index(port, "|") > 0) { printf "%s", r; exit }
 		if (length(port) > 32) { printf "%s", r; exit }
 		if (index(cmd, "|") > 0) { printf "%s", r; exit }
 		if (length(cmd) > 8192) { printf "%s", r; exit }
 		if (!valid_cfg(cfg)) { printf "%s", r; exit }
+		if (index(note, "|") > 0 || length(note) > 512) { printf "%s", r; exit }
 		if (length(endcmd) > 4096) { printf "%s", r; exit }
 	}
 	'
@@ -82,24 +81,22 @@ clear_log() {
 }
 
 # 行列表 -> JSON 对象数组：单个 awk 完成转义与状态注入，避免逐字段 fork。
-# $1=运行名单（经 ENVIRON 传入），行列表从 stdin 读；两类内存统一 6 段 name|port|auto|cmd|cfg|end_cmd，输出结构相同。
-# 传 $2/$3 时顺带输出 boot_id/server_dir 头部（省两次 enc_js fork），按参数个数判断。
+# $1=运行名单（经 ENVIRON 传入） $2=输出头部(1/0) $3=boot_id $4=server_dir $5=全部 root(1/0) $6=termux root 名单；
+# 行列表从 stdin 读；两类内存统一 7 段 name|port|note|auto|cmd|end_cmd|cfg，只输出基础项 name/port/status/root/cfg。
 rows_to_json() {
-	local head=""
-	[ $# -ge 2 ] && head=1
-	RUNSET=$1 BOOT_ID=$2 SERVER_DIR_V=$3 awk -v head="$head" "$AWK_ESC"'
+	RUNSET=$1 HEAD=$2 BOOT_ID=$3 SERVER_DIR_V=$4 ROOT_ALL=$5 ROOTS=$6 awk "$AWK_ESC"'
 BEGIN {
 	FS = "|"; runset = ENVIRON["RUNSET"]
-	if (head == "1")
+	if (ENVIRON["HEAD"] == "1")
 		printf "{\"boot_id\":\"%s\",\"server_dir\":\"%s\",\"termux_services\":[", esc(ENVIRON["BOOT_ID"]), esc(ENVIRON["SERVER_DIR_V"])
+	rootall = ENVIRON["ROOT_ALL"] == "1"
+	roots = "\n" ENVIRON["ROOTS"] "\n"
 }
 $1 != "" {
 	st = index("\n" runset "\n", "\n" $1 "\n") > 0 ? "running" : "stopped"
-	# end_cmd 是末段，含 | 的收尾命令需从第 6 段起重拼（$6 会截断）
-	endcmd = $6
-	for (i = 7; i <= NF; i++) endcmd = endcmd "|" $i
+	root = (rootall || index(roots, "\n" $1 "\n") > 0) ? "true" : "false"
 	if (n++) printf ","
-	printf "{\"name\":\"%s\",\"port\":\"%s\",\"status\":\"%s\",\"auto\":\"%s\",\"cmd\":\"%s\",\"cfg\":\"%s\",\"end_cmd\":\"%s\"}", esc($1), esc($2), st, esc($3), esc($4), esc($5), esc(endcmd)
+	printf "{\"name\":\"%s\",\"port\":\"%s\",\"status\":\"%s\",\"root\":%s,\"cfg\":\"%s\"}", esc($1), esc($2), st, root, esc($7)
 }
 '
 }
@@ -112,23 +109,34 @@ api_get_status() {
 	boot_id=""
 	if [ -r "$BOOTID_FILE" ]; then read -r boot_id < "$BOOTID_FILE" || true; fi
 	# boot_id/server_dir 的转义并进首段的 rows_to_json awk，省两次独立 enc_js fork
-	rows_to_json "$runset" "$boot_id" "$SERVER_DIR" <<EOF
+	rows_to_json "$runset" 1 "$boot_id" "$SERVER_DIR" 0 "$TERMUX_ROOT_NAMES" <<EOF
 $TERMUX_SERVICES
 EOF
 	printf '],"binary_services":['
-	rows_to_json "$runset" <<EOF
+	rows_to_json "$runset" 0 "" "" 1 "" <<EOF
 $BINARY_SERVICES
 EOF
 	printf ']}\n'
 }
 
-# 单服务运行时长：pid 文件活 → proc_uptime_secs（/proc/<pid>/stat starttime 换算秒；进程读取瞬间死亡回 0）。
-# 服务行展开时即时查询（status 是高频接口，不冗余携带全量时长）。
-api_get_uptime() {
-	local name=$1 pid
-	valid_name "$name" || { printf '{"uptime":0}\n'; return 0; }
-	pid=$(pidfile_alive "$RUNDIR/$name.pid") || { printf '{"uptime":0}\n'; return 0; }
-	printf '{"uptime":%s}\n' "$(proc_uptime_secs "$pid")"
+# 单服务详情：运行时长 + 启动/收尾命令与备注（status 列表只带基础项，展开时按需查询；进程读取瞬间死亡回 0）。
+api_get_detail() {
+	local name=$1 pid info row _kind cmd="" endcmd="" note="" json_cmd json_end json_note
+	valid_name "$name" || { printf '{"uptime":0,"cmd":"","endcmd":"","note":""}\n'; return 0; }
+	load_cfg_sh
+	info=$(find_service_row "$name") && {
+		IFS='|' read -r _kind row <<EOF
+$info
+EOF
+		IFS='|' read -r _nm _pt note _au cmd endcmd _cfg <<EOF
+$row
+EOF
+	}
+	json_cmd=$(printf '%s' "$cmd" | enc_js)
+	json_end=$(printf '%s' "$endcmd" | enc_js)
+	json_note=$(printf '%s' "$note" | enc_js)
+	pid=$(pidfile_alive "$RUNDIR/$name.pid") || { printf '{"uptime":0,"cmd":"%s","endcmd":"%s","note":"%s"}\n' "$json_cmd" "$json_end" "$json_note"; return 0; }
+	printf '{"uptime":%s,"cmd":"%s","endcmd":"%s","note":"%s"}\n' "$(proc_uptime_secs "$pid")" "$json_cmd" "$json_end" "$json_note"
 }
 
 # 资源占用：按运行中服务的进程组（leader pid）聚合 CPU/内存（采样详见 pgroup_usage_lines）。
@@ -160,7 +168,7 @@ find_service_row() {
 }
 
 api_start_service() {
-	local type=$1 name=$2 found kind row port auto cmd cfg endcmd
+	local type=$1 name=$2 found kind row port note auto cmd endcmd cfg
 	valid_name "$name" || { json_fail '名称不合法'; exit 0; }
 	load_cfg_sh
 	case "$type" in termux|auto|binary) ;; *) json_fail '不支持的服务类型'; exit 0 ;; esac
@@ -176,7 +184,7 @@ api_start_service() {
 	IFS='|' read -r kind row <<EOF
 $found
 EOF
-	IFS='|' read -r _ port auto cmd cfg endcmd <<EOF
+	IFS='|' read -r _ port note auto cmd endcmd cfg <<EOF
 $row
 EOF
 	stop_svc "$name"
@@ -378,7 +386,7 @@ api_get_settings() {
 BEGIN { printf "{" }'"$AWK_KV_STREAM"' END { printf "}\n" }'
 }
 
-# 服务页按需读：两类服务行（内存 6 段，前端 parseRows 带 cfg）。
+# 服务页按需读：两类服务行（内存 7 段，前端 parseRows 解析）。
 api_get_services() {
 	load_cfg_sh
 	{
@@ -390,55 +398,154 @@ api_get_services() {
 	}
 }
 
-# 资源清单（binlist [service|runtime]）：联网拉取 SvcHub 仓库 source.json / runtime.json 原文。
+# 清单路径与状态文件：kind=service|runtime，互不共享锁与状态。
+binlist_vars() {
+	local kind=${1:-service}
+	case "$kind" in
+	runtime)
+		BL_KIND=runtime; BL_CACHE="$GITHUB_RUNTIME_CACHE"; BL_TAG=runtime; BL_FETCHER=github_fetch_runtime ;;
+	*)
+		kind=service; BL_KIND=service; BL_CACHE="$GITHUB_SOURCE_CACHE"; BL_TAG=binlist; BL_FETCHER=github_fetch_source ;;
+	esac
+	BL_PID="$RUNDIR/binlist_$kind.pid"
+	BL_JOB_FILE="$RUNDIR/binlist_$kind.job"
+	BL_STATUS_FILE="$RUNDIR/binlist_$kind.status"
+}
+
+binlist_write_status() {
+	local file=$1 job=$2 state=$3 timeout=$4 err=$5 esc tmp
+	esc=$(printf '%s' "$err" | enc_js)
+	tmp="${file}.tmp.$$"
+	mkdir -p "${file%/*}" 2>/dev/null
+	if printf '{"job":"%s","state":"%s","timeout":%s,"error":"%s"}\n' "$job" "$state" "$timeout" "$esc" > "$tmp" 2>/dev/null && mv -f "$tmp" "$file" 2>/dev/null; then
+		return 0
+	fi
+	rm -f "$tmp" 2>/dev/null
+	return 1
+}
+
+# 资源清单本地读取（binlist [service|runtime]）：只读 run/cache 缓存，不访问网络。
 # 管理器同步 exec 只返回输出的最后一行（libsu fastCmd），因此清单必须压成单行 JSON 输出。
 api_get_binlist() {
-	local kind=${1:-service} fetcher cache tag label
+	local kind=${1:-service} cache out list
 	case "$kind" in
-	runtime) fetcher=github_fetch_runtime; cache="$GITHUB_RUNTIME_CACHE"; tag=runtime; label=$(ui_msg '运行环境') ;;
-	*) fetcher=github_fetch_source; cache="$GITHUB_SOURCE_CACHE"; tag=binlist; label=$(ui_msg '服务') ;;
+	runtime) cache="$GITHUB_RUNTIME_CACHE" ;;
+	*) cache="$GITHUB_SOURCE_CACHE" ;;
 	esac
-	local out err tmp cache_ok=0 ptmo=5 dtmo=10 cached=false timeout=false list
+	if [ -r "$cache" ] && github_source_json_valid "$cache"; then
+		out=$(cat "$cache" 2>/dev/null)
+		list=$(printf '%s' "$out" | tr -d '\n\r')
+		printf '{"success":true,"cached":true,"list":%s}\n' "$list"
+	else
+		printf '{"success":true,"cached":false,"list":[]}\n'
+	fi
+}
+
+# 后台刷新清单（binlistrefresh [service|runtime]）：立即返回并拉起后台任务；同类型任务不并发。
+api_binlist_refresh() {
+	local kind=${1:-service} job
+	binlist_vars "$kind"
 	mkdir -p "$LOG_DIR" 2>/dev/null
 	[ -f "$LOG_DIR/bindl.log" ] || : > "$LOG_DIR/bindl.log" 2>/dev/null
-	# 在线拉取超时：代理 5 秒、直连 10 秒；有可用缓存时失败回退缓存
-	if [ -r "$cache" ] && github_source_json_valid "$cache"; then
-		cache_ok=1
+	if pidfile_alive "$BL_PID" >/dev/null; then
+		job=""
+		[ -r "$BL_JOB_FILE" ] && { IFS= read -r job < "$BL_JOB_FILE" || [ -n "$job" ]; }
+		printf '{"success":true,"running":true,"job":"%s"}\n' "$job"
+		return 0
 	fi
-	if out=$("$fetcher" "$UPDATE_TMPDIR" "$ptmo" "$dtmo"); then
-		# 在线成功：内容一致不重写缓存，变化才原子更新（失败不影响本次返回）
-		if [ -r "$cache" ] && printf '%s\n' "$out" | cmp -s - "$cache" 2>/dev/null; then
-			:
+	job="$(date '+%s')-$$"
+	printf '%s\n' "$job" > "$BL_JOB_FILE" 2>/dev/null || { json_fail '写入失败'; return 0; }
+	binlist_write_status "$BL_STATUS_FILE" "$job" starting false "" || { json_fail '写入失败'; return 0; }
+	if command -v setsid >/dev/null 2>&1; then
+		setsid sh "$MODDIR/action.sh" binlistjob "$BL_KIND" "$job" </dev/null >>"$LOG_DIR/bindl.log" 2>&1 &
+	else
+		sh "$MODDIR/action.sh" binlistjob "$BL_KIND" "$job" </dev/null >>"$LOG_DIR/bindl.log" 2>&1 &
+	fi
+	printf '{"success":true,"running":true,"job":"%s"}\n' "$job"
+}
+
+# 清单刷新状态（binliststatus [service|runtime]）：高频轮询只读本地状态文件。
+api_binlist_status() {
+	local kind=${1:-service} job="" body=""
+	binlist_vars "$kind"
+	if pidfile_alive "$BL_PID" >/dev/null; then
+		[ -r "$BL_JOB_FILE" ] && { IFS= read -r job < "$BL_JOB_FILE" || [ -n "$job" ]; }
+		printf '{"success":true,"running":true,"job":"%s","state":"running","timeout":false,"error":""}\n' "$job"
+		return 0
+	fi
+	if [ -r "$BL_STATUS_FILE" ]; then
+		IFS= read -r body < "$BL_STATUS_FILE" || [ -n "$body" ]
+		case "$body" in
+		'{'*'}')
+			body=${body#?}
+			printf '{"success":true,"running":false,%s\n' "$body"
+			return 0
+			;;
+		esac
+	fi
+	printf '{"success":true,"running":false,"job":"","state":"idle","timeout":false,"error":""}\n'
+}
+
+# 清单后台刷新任务（内部命令 binlistjob <kind> <job>）：拉取成功后变化才写缓存，结果写状态文件。
+api_binlist_job() {
+	local kind=${1:-service} job=$2
+	binlist_vars "$kind"
+	case "$job" in ''|*[!A-Za-z0-9._-]*) return 0 ;; esac
+	load_cfg_sh
+	local label out err state errmsg timeout=false tmpdir tmp cache
+	if [ "$BL_KIND" = runtime ]; then label=$(ui_msg '运行环境'); else label=$(ui_msg '服务'); fi
+	if pidfile_alive "$BL_PID" >/dev/null; then
+		log_append "$LOG_DIR/bindl.log" "$(ui_msg '已有清单刷新任务在运行，本次跳过')"
+		return 0
+	fi
+	rm -f "$BL_PID" 2>/dev/null
+	if ! printf '%s\n' "$$" > "$BL_PID" 2>/dev/null; then
+		binlist_write_status "$BL_STATUS_FILE" "$job" failed false "$(ui_msg '写入失败')"
+		return 0
+	fi
+	tmpdir="$RUNDIR/cache/tmp.$$"
+	rm -rf "$tmpdir" 2>/dev/null
+	if ! mkdir -p "$tmpdir" 2>/dev/null; then
+		binlist_write_status "$BL_STATUS_FILE" "$job" failed false "$(ui_msg '写入失败')"
+		rm -f "$BL_PID" 2>/dev/null
+		return 0
+	fi
+	if out=$("$BL_FETCHER" "$tmpdir" 5 10); then
+		if [ -r "$BL_CACHE" ] && printf '%s\n' "$out" | cmp -s - "$BL_CACHE" 2>/dev/null; then
+			state=unchanged
 		else
-			mkdir -p "${cache%/*}" 2>/dev/null
-			tmp="$cache.tmp.$$"
-			if printf '%s\n' "$out" > "$tmp" 2>/dev/null && mv -f "$tmp" "$cache" 2>/dev/null; then
-				:
+			mkdir -p "${BL_CACHE%/*}" 2>/dev/null
+			tmp="$BL_CACHE.tmp.$$"
+			if printf '%s\n' "$out" > "$tmp" 2>/dev/null && mv -f "$tmp" "$BL_CACHE" 2>/dev/null; then
+				state=updated
 			else
 				rm -f "$tmp" 2>/dev/null
+				state=failed
+				errmsg=$(ui_msg '写入失败')
+				log_append "$LOG_DIR/bindl.log" "$(ui_msg '获取%s清单失败：%s' "$label" "$errmsg")"
 			fi
 		fi
 	else
 		err=""
-		[ -r "$UPDATE_TMPDIR/$tag.err" ] && IFS= read -r err < "$UPDATE_TMPDIR/$tag.err" || [ -n "$err" ]
+		[ -r "$tmpdir/$BL_TAG.err" ] && { IFS= read -r err < "$tmpdir/$BL_TAG.err" || [ -n "$err" ]; }
 		[ -n "$err" ] || err=$(ui_msg '未知错误')
-		if [ "$cache_ok" = 1 ]; then
-			out=$(cat "$cache" 2>/dev/null)
-			cached=true
-			[ -f "$UPDATE_TMPDIR/$tag.timeout" ] && timeout=true
+		[ -f "$tmpdir/$BL_TAG.timeout" ] && timeout=true
+		state=failed
+		errmsg=$err
+		if [ -r "$BL_CACHE" ] && github_source_json_valid "$BL_CACHE"; then
 			if [ "$timeout" = true ]; then
-				printf '[%s] %s\n' "$(date '+%F %T')" "$(ui_msg '在线获取%s清单超时，已使用缓存清单' "$label")" >> "$LOG_DIR/bindl.log" 2>/dev/null
+				log_append "$LOG_DIR/bindl.log" "$(ui_msg '在线获取%s清单超时，已使用缓存清单' "$label")"
 			else
-				printf '[%s] %s\n' "$(date '+%F %T')" "$(ui_msg '在线获取%s清单失败（%s），已使用缓存清单' "$label" "$err")" >> "$LOG_DIR/bindl.log" 2>/dev/null
+				log_append "$LOG_DIR/bindl.log" "$(ui_msg '在线获取%s清单失败（%s），已使用缓存清单' "$label" "$err")"
 			fi
 		else
-			printf '[%s] %s\n' "$(date '+%F %T')" "$(ui_msg '获取%s清单失败：%s' "$label" "$err")" >> "$LOG_DIR/bindl.log" 2>/dev/null
-			json_fail '获取资源列表失败'
-			return 0
+			log_append "$LOG_DIR/bindl.log" "$(ui_msg '获取%s清单失败：%s' "$label" "$err")"
 		fi
 	fi
-	list=$(printf '%s' "$out" | tr -d '\n\r')
-	printf '{"success":true,"cached":%s,"timeout":%s,"list":%s}\n' "$cached" "$timeout" "$list"
+	rm -rf "$tmpdir" 2>/dev/null
+	binlist_write_status "$BL_STATUS_FILE" "$job" "$state" "$timeout" "$errmsg"
+	rm -f "$BL_PID" 2>/dev/null
+	return 0
 }
 
 # 下载前检查（bincheck <name> [service|runtime]）：目标目录是否已存在。
@@ -1108,8 +1215,8 @@ status)
 	api_get_status
 	;;svcusage)
 	api_get_usage
-	;;svcuptime)
-	api_get_uptime "$2"
+	;;svcdetail)
+	api_get_detail "$2"
 	;;start)
 	api_start_service "$2" "$3"
 	;;
@@ -1130,6 +1237,15 @@ getservices)
 	;;
 binlist)
 	api_get_binlist "$2"
+	;;
+binlistrefresh)
+	api_binlist_refresh "$2"
+	;;
+binliststatus)
+	api_binlist_status "$2"
+	;;
+binlistjob)
+	api_binlist_job "$2" "$3"
 	;;
 bindownload)
 	api_bindownload "$2" "$3"

@@ -61,7 +61,7 @@ mkdir -p "$RUNDIR" "$LOG_DIR" "$RUNDIR/session"
 # ---------- 字符串编解码 ----------
 # awk 转义函数抽成共享片段，拼进各 awk 程序（逐字符拼接：gsub 替换串反斜杠 busybox/gawk 语义不一致）
 AWK_ESC='function esc(s,   o, i, n, c) { o = ""; n = length(s); for (i = 1; i <= n; i++) { c = substr(s, i, 1); if (c == "\\") o = o "\\\\"; else if (c == "\"") o = o "\\\""; else if (c == "\t") o = o "\\t"; else if (c == "\r") o = o "\\r"; else if (c == "\n") o = o "\\n"; else o = o c } return o }'
-AWK_UNESC='function unesc(s,   o, i, n, c) { o = ""; n = length(s); for (i = 1; i <= n; i++) { c = substr(s, i, 1); if (c != "\\") { o = o c; continue } i++; c = substr(s, i, 1); if (c == "n") o = o "\n"; else if (c == "t") o = o "\t"; else if (c == "r") o = o "\r"; else if (c == "\"") o = o "\""; else if (c == "\\") o = o "\\"; else o = o "\\" c } return o }'
+AWK_UNESC='function unesc(s,   o, i, n, c) { o = ""; n = length(s); for (i = 1; i <= n; i++) { c = substr(s, i, 1); if (c != "\\") { o = o c; continue } i++; c = substr(s, i, 1); if (c == "n") o = o "\n"; else if (c == "t") o = o "\t"; else if (c == "r") o = o "\r"; else if (c == "\"") o = o "\""; else if (c == "\\") o = o "\\"; else if (c == "x" && substr(s, i + 1, 2) == "7c") { o = o "|"; i += 2 } else o = o "\\" c } return o }'
 # 设置值记录流解析：生产者按「分隔行 / 键 / 值行...」输出，分隔行随机且保证不出现在任何值里。
 # 消费方只需定义 emit(key, value)；值原样还原（含换行），不再靠“下一键前缀”猜边界。
 AWK_KV_STREAM='
@@ -76,7 +76,7 @@ enc_js() {
 	awk "$AWK_ESC"' { if (NR > 1) printf "\\n"; printf "%s", esc($0) }'
 }
 
-# JSON 字符串解码：左到右单遍，\n \t \r \" \\ 还原明文，孤立 \ 原样保留
+# JSON 字符串解码：左到右单遍，\n \t \r \" \\ 与 \x7c(管道符) 还原明文，孤立 \ 原样保留
 dec_js() {
 	awk "$AWK_UNESC"' { printf "%s", unesc($0) }'
 }

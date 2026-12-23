@@ -119,16 +119,16 @@ write_settings() {
 	LOAD_CFG_DONE=""
 }
 
-# 服务项写成 services.conf（统一 7 段 type|name|port|auto|cmd|cfg|end_cmd，先全部 termux 再 # binary + 全部 binary；原子替换）。
-# 首行 # svc-v1.5.2 为格式标记（附段序说明）：旧格式读入迁移（v1.4.0 补空 cfg、旧 5 段 / 更旧 6 段逐级迁移），写回即升级。
-# 无参：直接从 load_cfg_sh 的 TERMUX_SERVICES / BINARY_SERVICES（内存统一 6 段 name|port|auto|cmd|cfg|end_cmd）读取。
+# 服务项写成 services.conf（统一 8 段 type|name|port|note|auto|cmd|end_cmd|cfg，先全部 termux 再 # binary + 全部 binary；原子替换）。
+# 首行 # svc-v1.6.1 为格式标记（附段序与 \x7c=管道符说明）：旧格式读入补空/重排/转义后逐级迁移，写回即升级。
+# 无参：直接从 load_cfg_sh 的 TERMUX_SERVICES / BINARY_SERVICES（内存统一 7 段 name|port|note|auto|cmd|end_cmd|cfg）读取。
 write_services() {
 	local tmp="$SERVICES_FILE.tmp"
 	mkdir -p "$CONFIG_DIR" 2>/dev/null
-	# 单次 awk 拼装（原两个 printf|while 子 shell）：逐行加前缀、剔空行、补标记行
+	# 单次 awk 拼装：逐行加前缀、剔空行、补标记行
 	TERMUX_SV=$TERMUX_SERVICES BINARY_SV=$BINARY_SERVICES awk '
 	BEGIN {
-		printf "# svc-v1.5.2 type|name|port|auto|cmd|cfg|end_cmd\n"
+		printf "# svc-v1.6.1 type|name|port|note|auto|cmd|end_cmd|cfg；\\x7c 代表管道符\n"
 		n = split(ENVIRON["TERMUX_SV"], a, "\n")
 		for (i = 1; i <= n; i++) if (a[i] != "") printf "termux|%s\n", a[i]
 		printf "# binary\n"
@@ -188,11 +188,11 @@ setting_file_get() {
 	done < "$f"
 }
 
-# 校验后的行（6 段 name|port|auto|cmd|cfg|end_cmd）追加到对应内存变量；段数不足视为非法
+# 校验后的行（7 段 name|port|note|auto|cmd|end_cmd|cfg）追加到对应内存变量；段数不足视为非法
 append_row() {
 	local rest=$2
 	case "$rest" in
-	*\|*\|*\|*\|*\|*) : ;;
+	*\|*\|*\|*\|*\|*\|*) : ;;
 	*)
 		if [ "$1" = termux ]; then
 			sup_log "$(ui_msg 'services.conf 非法行(termux段数不足)：%s' "$rest")"
@@ -212,11 +212,26 @@ $rest"; else BINARY_SERVICES=$rest; fi
 }
 
 # 读 services.conf 到 TERMUX_SERVICES / BINARY_SERVICES（去首段 type；非法行跳过记日志）。
-# 首行 # svc-v1.5.2 为格式标记（end_cmd 恒末段，cmd/cfg 禁 |）：
-#   新 7 段 type|name|port|auto|cmd|cfg|end_cmd 原样入内存 6 段；
-#   v1.4.0（type|name|port|auto|cmd|end_cmd）补空 cfg；旧 5 段 / 更旧 6 段逐级迁移后补空 cfg，写回自动升级。
+# 首行 # svc-v1.6.1 为格式标记（各字段内 \x7c 代表管道符；auto 为 true/false）：
+#   新 8 段 type|name|port|note|auto|cmd|end_cmd|cfg 原样入内存 7 段；
+#   旧标记补空/重排并迁移 auto 值、把旧末段裸 | 转成 \x7c，写回自动升级。
+# 旧格式行末段裸 | → \x7c 转义（仅迁移旧数据时按需调用，新格式不含裸 |）
+enc_pipe_field() {
+	case "$1" in
+	*'|'*) printf '%s' "$1" | sed 's/|/\\x7c/g' ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+# 旧格式 auto 值迁移：start→true、stop→false（非法值保留，后续按 true 才启动）
+migrate_auto() {
+	case "$1" in
+	start) printf 'true' ;;
+	stop) printf 'false' ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
 load_services() {
-	local f="$SERVICES_FILE" line type rest name _r1 CR BOM TAB first fmt n1 n2 n3 n4 n5
+	local f="$SERVICES_FILE" line type rest name _r1 CR BOM TAB first fmt n1 n2 n3 n4 n5 n6 n7 au endcmd
 	CR=$(printf '\r')
 	BOM=$(printf '\357\273\277')
 	TAB=$(printf '\t')
@@ -227,6 +242,9 @@ load_services() {
 	case "$first" in *"$CR") first=${first%"$CR"} ;; esac
 	case "$first" in "$BOM"*) first=${first#"$BOM"} ;; esac
 	case "$first" in
+	'# svc-v1.6.1'*) fmt=v161 ;;
+	'# svc-v1.5.4'*) fmt=v154 ;;
+	'# svc-v1.5.3'*) fmt=v153 ;;
 	'# svc-v1.5.2'*) fmt=v152 ;;
 	'# svc-v1.4.0'*) fmt=v14 ;;
 	'# svc-v1.3.6'*) fmt=v136 ;;
@@ -251,35 +269,62 @@ load_services() {
 $line
 SVCEOF
 		case "$fmt" in
+		v161)
+			# 新 8 段：rest = name|port|note|auto|cmd|end_cmd|cfg（字段内管道符为 \x7c）
+			;;
+		v154)
+			# v1.5.4：rest = name|port|note|auto|cmd|cfg|end_cmd（end_cmd 末段可含裸 |）
+			IFS='|' read -r n1 n2 n3 n4 n5 n6 n7 <<SVCEOF
+$rest
+SVCEOF
+			au=$(migrate_auto "$n4"); endcmd=$(enc_pipe_field "$n7")
+			rest="$n1|$n2|$n3|$au|$n5|$endcmd|$n6"
+			;;
+		v153)
+			# v1.5.3：rest = name|port|auto|cmd|cfg|note|end_cmd → 新顺序 name|port|note|auto|cmd|end_cmd|cfg
+			IFS='|' read -r n1 n2 n3 n4 n5 n6 n7 <<SVCEOF
+$rest
+SVCEOF
+			au=$(migrate_auto "$n3"); endcmd=$(enc_pipe_field "$n7")
+			rest="$n1|$n2|$n6|$au|$n4|$endcmd|$n5"
+			;;
 		v152)
-			# 新 7 段：rest = name|port|auto|cmd|cfg|end_cmd（end_cmd 恒末段可含 |）
+			# v1.5.2：rest = name|port|auto|cmd|cfg|end_cmd → 新顺序补空 note，end_cmd 在 cfg 前
+			IFS='|' read -r n1 n2 n3 n4 n5 n6 <<SVCEOF
+$rest
+SVCEOF
+			au=$(migrate_auto "$n3"); endcmd=$(enc_pipe_field "$n6")
+			rest="$n1|$n2||$au|$n4|$endcmd|$n5"
 			;;
 		v14)
-			# v1.4.0：rest = name|port|auto|cmd|end_cmd，在 cmd 与 end_cmd 间补空 cfg
+			# v1.4.0：rest = name|port|auto|cmd|end_cmd → 新顺序补空 note/cfg
 			IFS='|' read -r n1 n2 n3 n4 n5 <<SVCEOF
 $rest
 SVCEOF
-			rest="$n1|$n2|$n3|$n4||$n5"
+			au=$(migrate_auto "$n3"); endcmd=$(enc_pipe_field "$n5")
+			rest="$n1|$n2||$au|$n4|$endcmd|"
 			;;
 		v136)
-			# 旧 5 段（cmd 为末段）：补空 cfg + end_cmd；够 4 段才迁移
+			# 旧 5 段（cmd 为末段）：补空 note/end_cmd/cfg；够 4 段才迁移
 			case "$rest" in
 			*\|*\|*\|*)
 				IFS='|' read -r n1 n2 n3 n4 <<SVCEOF
 $rest
 SVCEOF
-				rest="$n1|$n2|$n3|$n4||"
+				au=$(migrate_auto "$n3"); endcmd=$(enc_pipe_field "$n4")
+				rest="$n1|$n2||$au|$endcmd||"
 				;;
 			esac
 			;;
 		*)
-			# 更旧 6 段（第 3 段 extra）：丢 extra，补空 cfg + end_cmd
+			# 更旧 6 段（第 3 段 extra）：丢 extra，补空 note/end_cmd/cfg
 			case "$rest" in
 			*\|*\|*\|*\|*)
 				IFS='|' read -r n1 n2 n3 n4 n5 <<SVCEOF
 $rest
 SVCEOF
-				rest="$n1|$n2|$n4|$n5||"
+				au=$(migrate_auto "$n4"); endcmd=$(enc_pipe_field "$n5")
+				rest="$n1|$n2||$au|$endcmd||"
 				;;
 			esac
 			;;
@@ -385,7 +430,7 @@ list_names() {
 	awk -F'|' '$1 != "" { print $1 }'
 }
 
-# 按类型取服务行（输出内存 6 段行；无匹配输出空）
+# 按类型取服务行（输出内存 7 段行；无匹配输出空）
 pick_kind_row() {
 	case "$1" in
 	termux) pick_termux "$2" ;;
@@ -394,10 +439,10 @@ pick_kind_row() {
 	esac
 }
 
-# 取内存服务行的 cfg 字段（第 5 段）
+# 取内存服务行的 cfg 字段（第 7 段）
 row_cfg_field() {
-	local _name _port _auto _cmd cfg _rest
-	IFS='|' read -r _name _port _auto _cmd cfg _rest <<EOF
+	local _name _port _note _auto _cmd _end cfg
+	IFS='|' read -r _name _port _note _auto _cmd _end cfg <<EOF
 $1
 EOF
 	printf '%s' "$cfg"

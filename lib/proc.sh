@@ -292,7 +292,7 @@ stop_svc() {
 	return 0
 }
 
-# 服务停止后执行收尾命令：查服务行末段 end_cmd，整段 dec_js 还原真换行后一次 su -c 执行
+# 服务停止后执行收尾命令：查服务行 end_cmd 字段，整段 dec_js 还原真换行与管道符后一次 su -c 执行
 # （与启动 cmd 同模型，函数/while/if 多行块合法；非常驻不追加 ; wait），身份与工作目录同 launch_svc。
 run_end_cmd() {
 	local name=$1 row endcmd="" extra="" su_bin rc
@@ -300,8 +300,8 @@ run_end_cmd() {
 	row=$(pick_termux "$name")
 	[ -n "$row" ] || row=$(pick_binary "$name")
 	[ -n "$row" ] || return 0
-	# 取末段：heredoc read 末变量保留原始分隔符（end_cmd 可含 |）；内存 6 段 name|port|auto|cmd|cfg|end_cmd
-	IFS='|' read -r _ _ _ _ _ endcmd <<EOF
+	# 内存 7 段 name|port|note|auto|cmd|end_cmd|cfg，end_cmd 第 6 段（存储态管道符为 \x7c）
+	IFS='|' read -r _ _ _ _ _ endcmd _ <<EOF
 $row
 EOF
 	[ -n "$endcmd" ] || return 0

@@ -253,7 +253,7 @@ SCHED_WARNED=""
 SCHED_LOGGED=""
 # 边沿恢复放行标记：出停止窗(sched)/亮屏解锁(screen)的立即巡检不受自动巡检禁用影响
 PATROL_RESUME=""
-# 开机首轮放行标记：自动巡检关闭时也要拉起一次 auto=start 服务（关巡检≠不开机自启）
+# 开机首轮放行标记：自动巡检关闭时也要拉起一次 auto=true 服务（关巡检≠不开机自启）
 PATROL_BOOT="1"
 if [ "$SCHEDULE_ENABLED" = "1" ] && [ -n "$SCHEDULE_STOP" ] && [ -n "$SCHEDULE_START" ]; then
 	if sched_in_window "$SCHEDULE_STOP" "$SCHEDULE_START" "$(date '+%H:%M')"; then

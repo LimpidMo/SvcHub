@@ -20,7 +20,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 
 const REPO = path.resolve(__dirname, '..');
-const WHITE = new Set(['svcusage', 'svcuptime', 'status', 'getconfig', 'getsettings', 'getservices', 'saveconfig', 'savesettings', 'saveservices', 'readlog', 'logs', 'start', 'stop', 'clearlog', 'runcmd', 'runcmdtermux', 'webuistart', 'webuistop', 'webuistatus', 'webuipasswd', 'webuiregen', 'webuitoken', 'getupdates', 'saveupdates', 'updatecheck', 'updateone', 'updateall', 'updatestatus', 'updatestop', 'cfgls', 'cfgread', 'cfgsave', 'binlist', 'bincheck', 'binremove', 'bindownload', 'bindlstatus', 'bindlstop', 'openrepo']);
+const WHITE = new Set(['svcusage', 'svcdetail', 'status', 'getconfig', 'getsettings', 'getservices', 'saveconfig', 'savesettings', 'saveservices', 'readlog', 'logs', 'start', 'stop', 'clearlog', 'runcmd', 'runcmdtermux', 'webuistart', 'webuistop', 'webuistatus', 'webuipasswd', 'webuiregen', 'webuitoken', 'getupdates', 'saveupdates', 'updatecheck', 'updateone', 'updateall', 'updatestatus', 'updatestop', 'cfgls', 'cfgread', 'cfgsave', 'binlist', 'binlistrefresh', 'binliststatus', 'bincheck', 'binremove', 'bindownload', 'bindlstatus', 'bindlstop', 'openrepo']);
 const OUT_MAX = 512 * 1024;
 
 // 命令行参数：模式必须是第一个参数（reset/stop/reflash），其余为可选隔离参数。
@@ -179,16 +179,16 @@ function writeSampleConfig() {
     ];
     fs.writeFileSync(setting, settingLines.join('\n') + '\n');
     const svcLines = [
-        '# svc-v1.5.2 type|name|port|auto|cmd|cfg|end_cmd',
-        'termux|demo-termux|8080|start|' + demoCmd('demo-termux')+'||echo end-demo-termux',
-        'termux|termux-web|3000|start|' + demoCmd('termux-web')+'||',
-        'termux|termux-idle||stop|' + demoCmd('termux-idle')+'||',
-        'termux|termux-db|5432|stop|' + demoCmd('termux-db')+'||echo end-termux-db',
+        '# svc-v1.6.1 type|name|port|note|auto|cmd|end_cmd|cfg；\\x7c 代表管道符',
+        'termux|demo-termux|8080||true|' + demoCmd('demo-termux')+'|echo end-demo-termux|',
+        'termux|termux-web|3000||true|' + demoCmd('termux-web')+'||',
+        'termux|termux-idle|||false|' + demoCmd('termux-idle')+'||',
+        'termux|termux-db|5432||false|' + demoCmd('termux-db')+'|echo end-termux-db|',
         '# binary',
-        'binary|demo-bin|9090|start|' + demoCmd('demo-bin')+'||echo end-demo-bin',
-        'binary|bin-api|9000|start|' + demoCmd('bin-api')+'||',
-        'binary|bin-worker||stop|' + demoCmd('bin-worker')+'||',
-        'binary|bin-cron|9100|stop|' + demoCmd('bin-cron')+'||echo end-bin-cron',
+        'binary|demo-bin|9090||true|' + demoCmd('demo-bin')+'|echo end-demo-bin|',
+        'binary|bin-api|9000||true|' + demoCmd('bin-api')+'||',
+        'binary|bin-worker|||false|' + demoCmd('bin-worker')+'||',
+        'binary|bin-cron|9100||false|' + demoCmd('bin-cron')+'|echo end-bin-cron|',
     ];
     fs.writeFileSync(services, svcLines.join('\n') + '\n');
     return true;

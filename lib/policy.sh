@@ -406,14 +406,14 @@ wifi_sync_starts() {
 	fi
 	for name in $t_start; do
 		row=$(pick_termux "$name")
-		IFS='|' read -r _ port auto cmd _cfg endcmd <<EOF
+		IFS='|' read -r _ port _note auto cmd _endcfg _cfg <<EOF
 $row
 EOF
 		launch_svc termux "$name" "$cmd"
 	done
 	for name in $b_start; do
 		row=$(pick_binary "$name")
-		IFS='|' read -r _ port auto cmd _cfg endcmd <<EOF
+		IFS='|' read -r _ port _note auto cmd _endcfg _cfg <<EOF
 $row
 EOF
 		launch_svc binary "$name" "$cmd"
@@ -541,17 +541,17 @@ patrol_lock_release() {
 
 # 巡检启动单类服务：$1=kind(termux|binary) $2=配置行列表 $3=运行中名字集合 $4=仅启名单(空=正常巡检)。
 # 名单模式（亮屏白名单恢复轮）：只处理名单内服务且不看 auto 标签（显式名单覆盖），名单外零输出；
-# 正常模式：仅 auto=start 且未运行才启动；Wi-Fi 策略兜底统一由 wifi_should_skip 判定
+# 正常模式：仅 auto=true 且未运行才启动；Wi-Fi 策略兜底统一由 wifi_should_skip 判定
 # （定时停止窗已在轮首整轮跳过，此处不再重复判断）。
 patrol_start_rows() {
-	local kind=$1 rows=$2 runset=$3 allow_names=$4 name port auto cmd cfg endcmd reason
-	# 两类行统一 6 段 name|port|auto|cmd|cfg|end_cmd，read 变量名列表一致
-	set -- name port auto cmd cfg endcmd
+	local kind=$1 rows=$2 runset=$3 allow_names=$4 name port note auto cmd endcmd cfg reason
+	# 两类行统一 7 段 name|port|note|auto|cmd|end_cmd|cfg，read 变量名列表一致
+	set -- name port note auto cmd endcmd cfg
 	while IFS='|' read -r "$@"; do
 		[ -n "$name" ] || continue
 		if [ -n "$allow_names" ]; then
 			name_in_set "$name" "$allow_names" || continue
-		elif [ "$auto" != start ]; then
+		elif [ "$auto" != true ]; then
 			sup_log_bare "$(ui_msg '    跳过 %s' "$name")"
 			continue
 		fi
@@ -589,7 +589,7 @@ EOF
 # Wi-Fi 条件启停在 slice_tick 分片里照常执行，不经此处；
 # "巡检开始/完成"头日志在此输出（禁用静默轮不出，避免刷屏）；
 # 窗外先算 Wi-Fi 策略并同步（在计算 runset 之前执行，确保新启动的服务能被正确识别为已运行），
-# 再按配置巡检启动 auto=start 且未运行的服务。
+# 再按配置巡检启动 auto=true 且未运行的服务。
 # $1=manual 时手动触发（Action）：按当前时刻重新判定定时窗/屏幕门控，且不受自动巡检开关限制。
 patrol_run_once() {
 	local manual=$1 runset resume_kind="" resume_allow=""

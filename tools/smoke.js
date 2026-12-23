@@ -228,6 +228,8 @@ async function testPageAndStatus(ctx) {
     ok('status boot_id', !!(st && st.boot_id));
     ok('status server_dir', !!(st && typeof st.server_dir === 'string'));
     ok('status service arrays', !!(st && Array.isArray(st.termux_services) && Array.isArray(st.binary_services)));
+    ok('status root flags', !!(st && st.termux_services.every((x) => typeof x.root === 'boolean') && st.binary_services.every((x) => x.root === true)));
+    ok('status omits auto', !!(st && st.termux_services.concat(st.binary_services).every((x) => !('auto' in x) && !('cmd' in x))));
 
     // 资源占用：运行中服务按进程组聚合；MSYS pgrp 语义失真，兜底仅统计 leader 自身，数值可为 0
     const us = await execJson(ctx.bridgePort, 'svcusage');
@@ -235,11 +237,25 @@ async function testPageAndStatus(ctx) {
     ok('svcusage lists running svc', !!(us && us.services.some((s) => s.name === 'demo-termux' && s.type === 'termux')));
     ok('svcusage fields', !!(us && us.services.every((s) => typeof s.pid === 'number' && typeof s.cpu === 'string' && typeof s.ram === 'number')));
 
-    // 运行时长：单服务即时查询；MSYS /proc 基准失真数值可为 0，仅校验字段类型
-    const up = await execJson(ctx.bridgePort, 'svcuptime demo-termux');
-    ok('svcuptime json', !!(up && typeof up.uptime === 'number'));
-    const upBad = await execJson(ctx.bridgePort, 'svcuptime no-such-svc');
-    ok('svcuptime unknown svc', !!(upBad && upBad.uptime === 0));
+    // 服务详情：命令 + 运行时长按需查询；MSYS /proc 基准失真数值可为 0，仅校验字段类型
+    const up = await execJson(ctx.bridgePort, 'svcdetail demo-termux');
+    ok('svcdetail json', !!(up && typeof up.uptime === 'number' && typeof up.cmd === 'string' && up.cmd.length > 0));
+    const upBad = await execJson(ctx.bridgePort, 'svcdetail no-such-svc');
+    ok('svcdetail unknown svc', !!(upBad && upBad.uptime === 0 && upBad.cmd === ''));
+}
+
+async function testBinListCache(ctx) {
+    const cacheDir = path.join(ctx.sandbox, 'run', 'cache');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, 'source.json'), '[{"name":"demo","repo":"o/r","asset":"demo-{ver}.tar.gz","mode":"unzip"}]\n');
+    const r = await execJson(ctx.bridgePort, 'binlist');
+    ok('binlist cache read', !!(r && r.success === true && r.cached === true && Array.isArray(r.list) && r.list[0] && r.list[0].name === 'demo'), JSON.stringify(r));
+    const rt = await execJson(ctx.bridgePort, 'binlist runtime');
+    ok('binlist runtime empty cache', !!(rt && rt.success === true && rt.cached === false && Array.isArray(rt.list) && rt.list.length === 0), JSON.stringify(rt));
+    const st = await execJson(ctx.bridgePort, 'binliststatus');
+    ok('binliststatus idle', !!(st && st.success === true && st.running === false && st.state === 'idle'), JSON.stringify(st));
+    const stRt = await execJson(ctx.bridgePort, 'binliststatus runtime');
+    ok('binliststatus runtime idle', !!(stRt && stRt.success === true && stRt.running === false && stRt.state === 'idle'), JSON.stringify(stRt));
 }
 
 async function testSettings(ctx) {
@@ -304,21 +320,21 @@ async function testServiceLifecycle(ctx) {
 }
 
 async function testServicesConfig(ctx) {
-    const termRows = 'svc-a|80|start|echo a||echo end | tee /dev/null\nsvc-b||stop|echo b||';
+    const termRows = 'svc-a|80|my note|true|echo a \\x7c tr a b|echo end \\x7c tee /dev/null|\nsvc-b|||false|echo b||';
     let r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: termRows }));
     ok('saveservices ok', !!(r && r.success === true), JSON.stringify(r));
     const svcs = await execJson(ctx.bridgePort, 'getservices');
     eq('termux rows roundtrip', termRows, svcs && svcs.termux_services);
     ok('getservices has both kinds', !!(svcs && typeof svcs.termux_services === 'string' && typeof svcs.binary_services === 'string'));
     const svcFile = fs.readFileSync(path.join(ctx.sandbox, 'config', 'services.conf'), 'utf8');
-    ok('services marker', svcFile.indexOf('# svc-v1.5.2') === 0);
-    ok('end_cmd pipe kept', svcFile.indexOf('echo end | tee /dev/null') >= 0);
-    const e = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'bad name|80|start|echo x||' }));
+    ok('services marker', svcFile.indexOf('# svc-v1.6.1') === 0);
+    ok('pipe escaped in file', svcFile.indexOf('echo end \\x7c tee /dev/null') >= 0 && svcFile.indexOf('echo a \\x7c tr a b') >= 0);
+    const e = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'bad name|80||true|echo x||' }));
     ok('invalid row rejected with line', !!(e && e.success === false && /第 1 行/.test(e.error)), JSON.stringify(e));
     eq('services file unchanged on reject', svcFile, fs.readFileSync(path.join(ctx.sandbox, 'config', 'services.conf'), 'utf8'));
 
     // cfg 路径校验
-    let badCfg = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'cfg-bad|80|start|echo x|../secret|' }));
+    let badCfg = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: 'cfg-bad|80||true|echo x||../secret' }));
     ok('invalid cfg path rejected with line', !!(badCfg && badCfg.success === false && /第 1 行/.test(badCfg.error)), JSON.stringify(badCfg));
 
     // 目录浏览 / 读 / 写配置文件：Termux 根为 files，路径相对 files（home/... / usr/...）
@@ -326,7 +342,7 @@ async function testServicesConfig(ctx) {
     fs.mkdirSync(path.join(confDir, 'sub'), { recursive: true });
     const confFile = path.join(confDir, 'app.ini');
     fs.writeFileSync(confFile, 'key=old\n');
-    const cfgRows = termRows + '\ncfg-svc|8081|stop|echo cfg|home/conf/app.ini|';
+    const cfgRows = termRows + '\ncfg-svc|8081||false|echo cfg||home/conf/app.ini';
     r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: cfgRows }));
     ok('saveservices with cfg ok', !!(r && r.success === true), JSON.stringify(r));
     const svcs2 = await execJson(ctx.bridgePort, 'getservices');
@@ -354,13 +370,13 @@ async function testServicesConfig(ctx) {
     ok('cfgsave ok', !!(r && r.success === true && r.running === false), JSON.stringify(r));
     eq('cfg file updated', 'key=new\n', fs.readFileSync(confFile, 'utf8'));
 
-    const missRows = cfgRows + '\ncfg-miss|8082|stop|echo miss|home/conf/none.ini|';
+    const missRows = cfgRows + '\ncfg-miss|8082||false|echo miss||home/conf/none.ini';
     r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: missRows }));
     const miss = await execJson(ctx.bridgePort, 'cfgread termux cfg-miss');
     ok('cfgread missing error', !!(miss && miss.error), JSON.stringify(miss));
     // 超限文件：读与写均拒绝，不依赖 87KB base64 命令行
     fs.writeFileSync(path.join(confDir, 'big.ini'), Buffer.alloc(65537, 97));
-    const bigRows = missRows + '\ncfg-big|8083|stop|echo big|home/conf/big.ini|';
+    const bigRows = missRows + '\ncfg-big|8083||false|echo big||home/conf/big.ini';
     r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: bigRows }));
     const bigRd = await execJson(ctx.bridgePort, 'cfgread termux cfg-big');
     ok('cfgread oversize rejected', !!(bigRd && /64KB/.test(bigRd.error || '')), JSON.stringify(bigRd));
@@ -373,7 +389,7 @@ async function testServicesConfig(ctx) {
     fs.mkdirSync(nginxDir, { recursive: true });
     const nginxFile = path.join(nginxDir, 'nginx.conf');
     fs.writeFileSync(nginxFile, 'worker_processes 1;\n');
-    const usrRows = bigRows + '\ncfg-usr|8084|stop|echo usr|usr/etc/nginx/nginx.conf|';
+    const usrRows = bigRows + '\ncfg-usr|8084||false|echo usr||usr/etc/nginx/nginx.conf';
     r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: usrRows }));
     ok('saveservices usr cfg ok', !!(r && r.success === true), JSON.stringify(r));
     const usrLs = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('usr/etc/nginx').toString('base64')));
@@ -385,7 +401,7 @@ async function testServicesConfig(ctx) {
     eq('usr cfg file updated', 'worker_processes 2;\n', fs.readFileSync(nginxFile, 'utf8'));
 
     // 旧配置路径相对 home：files 下不存在时自动回退 home
-    const legacyRows = usrRows + '\ncfg-legacy|8085|stop|echo legacy|conf/app.ini|';
+    const legacyRows = usrRows + '\ncfg-legacy|8085||false|echo legacy||conf/app.ini';
     r = await execJson(ctx.bridgePort, 'saveservices', kv({ termux_services: legacyRows }));
     ok('saveservices legacy cfg ok', !!(r && r.success === true), JSON.stringify(r));
     const legLs = await execJson(ctx.bridgePort, 'cfgls termux ' + sq(Buffer.from('conf').toString('base64')));
@@ -608,6 +624,7 @@ async function main() {
         ctx = await startSandbox();
         // 顺序固定（见文件头）：启停用例必须在服务配置用例之前。
         await testPageAndStatus(ctx);
+        await testBinListCache(ctx);
         await testSettings(ctx);
         await testServiceLifecycle(ctx);
         await testServicesConfig(ctx);

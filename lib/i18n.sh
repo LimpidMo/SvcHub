@@ -270,12 +270,12 @@ ui_msg() {
 	'已有更新任务在运行，请稍后再试') printf 'An update task is already running, try again later' ;;
 	'代理前缀须以 http:// 或 https:// 开头') printf 'Proxy prefix must start with http:// or https://' ;;
 	'检查周期只支持关闭/一小时/一天/一周') printf 'Check interval must be off, one hour, one day or one week' ;;
- 	'获取资源列表失败') printf 'Failed to fetch resource list' ;;
  	'服务') printf 'service' ;;
  	'运行环境') printf 'runtime' ;;
  	'在线获取%s清单超时，已使用缓存清单') printf 'Online %s list timed out; using cached list' "$1" ;;
  	'在线获取%s清单失败（%s），已使用缓存清单') printf 'Online %s list fetch failed (%s); using cached list' "$1" "$2" ;;
  	'获取%s清单失败：%s') printf 'Failed to fetch %s list: %s' "$1" "$2" ;;
+ 	'已有清单刷新任务在运行，本次跳过') printf 'A resource list refresh is already running, skipped' ;;
 	'仓库不合法') printf 'Invalid repository' ;;
 	# ---- 二进制资源下载（bindl.sh） ----
 	'已有下载任务在运行，请稍后再试') printf 'A download task is already running, try again later' ;;

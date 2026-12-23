@@ -273,7 +273,9 @@
         .debug { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 4px; padding: 12px; margin: 16px; font-size: 11px; max-height: 50vh; box-sizing: border-box; overflow: hidden; }
         .debug pre { white-space: pre-wrap; word-break: break-all; margin-top: 8px; max-height: calc(50vh - 60px); overflow-y: auto; }
         .expand { padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
-        .expand-uptime { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+        .expand-meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+        .expand-uptime { color: var(--muted); }
+        .expand-note { margin-left: auto; color: var(--text); text-align: right; word-break: break-word; }
         .expand-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
         .expand-row:last-child { margin-bottom: 0; }
         .expand-label { font-size: 10px; color: var(--muted); width: 60px; flex-shrink: 0; }
@@ -281,6 +283,8 @@
         .expand-input:focus { outline: none; border-color: var(--accent); }
         .expand-textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 4px; font-size: 11px; font-family: monospace; min-height: 40px; height: auto; resize: none; background: var(--surface); overflow: hidden; cursor: text; }
         .expand-textarea:focus { outline: none; border-color: var(--accent); }
+        .expand-section { margin-bottom: 8px; }
+        .expand-section:last-child { margin-bottom: 0; }
         .switch { position: relative; width: 44px; height: 22px; flex-shrink: 0; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .switch-slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background: #d4d4d4; border-radius: 11px; transition: 0.2s; }
@@ -359,8 +363,6 @@
                             <option value="all" data-i18n="filter.all">全显示</option>
                             <option value="running" data-i18n="filter.running">已运行</option>
                             <option value="stopped" data-i18n="filter.stopped">已停止</option>
-                            <option value="auto-start" data-i18n="filter.autoStart">自启动</option>
-                            <option value="auto-stop" data-i18n="filter.autoStop">非自启动</option>
                         </select>
                         <button class="icon-btn" onclick="openUsageModal()" data-icon="usage" data-i18n-attr="title:btn.usage,aria-label:btn.usage"></button>
                         <button class="icon-btn" onclick="loadStatus(true)" data-icon="refresh" data-i18n-attr="title:btn.refresh,aria-label:btn.refresh"></button>
@@ -634,7 +636,7 @@
             <div class="modal-hd" style="display:flex;justify-content:space-between;align-items:center;">
                 <span id="modal-svc-title">添加服务</span>
                 <div style="display:flex;align-items:center;gap:6px;">
-                    <span style="font-size:11px;color:var(--muted);" data-i18n="label.autoKeep">自动启动 & 保活</span>
+                    <span style="font-size:11px;color:var(--muted);" data-i18n="label.autoKeep">自启动 & 保活</span>
                     <label class="switch">
                         <input type="checkbox" id="input-svc-auto" checked>
                         <span class="switch-slider"></span>
@@ -647,12 +649,16 @@
                 <div class="form" style="padding:0 0 10px 0;border:none;display:flex;gap:10px;">
                     <div style="flex:1;min-width:0;">
                         <label class="form-label" data-i18n="label.svcName">服务名称 *（必须）</label>
-                        <input type="text" class="form-input" id="input-svc-name">
+                        <input type="text" class="form-input" id="input-svc-name" placeholder="支持字母、数字、._-（首字符字母或数字）" data-i18n-attr="placeholder:ph.svcName">
                     </div>
                     <div style="flex:1;min-width:0;">
                         <label class="form-label" data-i18n="label.svcPort">端口（仅标识，非执行参数）</label>
                         <input type="text" class="form-input" id="input-svc-port" placeholder="用于打开 Web 页" data-i18n-attr="placeholder:ph.svcPort">
                     </div>
+                </div>
+                <div class="form" style="padding:0 0 10px 0;border:none;">
+                    <label class="form-label" data-i18n="label.svcNote">备注（可空）</label>
+                    <input type="text" class="form-input" id="input-svc-note" placeholder="记录服务用途等备注" data-i18n-attr="placeholder:ph.svcNote">
                 </div>
                 <div class="form" style="padding:0;border:none;">
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
@@ -665,7 +671,7 @@
                             </label>
                         </div>
                     </div>
-                    <textarea class="form-input form-textarea" id="input-svc-cmd" placeholder="并行多服务用 & 分隔，如 a & b ，nginx 等守护进程需前台运行：nginx -g 'daemon off;'；且命令中不含管道符 | " data-i18n-attr="placeholder:ph.svcCmd"></textarea>
+                    <textarea class="form-input form-textarea" id="input-svc-cmd" placeholder="并行多服务用 & 分隔，如 a & b ，nginx 等守护进程需前台运行：nginx -g 'daemon off;'" data-i18n-attr="placeholder:ph.svcCmd"></textarea>
                 </div>
                 <div class="form" id="svc-stop-box" style="padding:0;border:none;display:none;">
                     <label class="form-label" data-i18n="label.svcEnd">收尾命令（服务停止后执行一次）</label>
@@ -1016,7 +1022,6 @@
         // 服务名前端校验：返回 i18n 键名，空串表示通过（与后端 valid_name 规则一致）
         function checkServiceName(name) {
             if (!NAME_RE.test(name)) return 'err.nameChars';
-            if (/^[0-9]+$/.test(name)) return 'err.nameNum';
             if (SYS_NAME_RE.test(name)) return 'err.nameSys';
             return '';
         }
@@ -1137,7 +1142,6 @@
         // 跨重启防护：缓存附带 boot_id + 5 分钟过期，刷新失败即清缓存，
         // 避免后端脚本出错时一直呈现旧数据
         const STATUS_CACHE_KEY = 'svcbox_status_cache_v1';
-        const STATUS_BOOT_KEY = 'svcbox_status_boot_v1';
         const STATUS_CACHE_TTL = 5 * 60 * 1000;
         // 主题：auto 跟随设备，dark/light 固定；仅存本机 localStorage，不随配置同步
         const THEME_KEY = 'svcbox_theme_v1';
@@ -1201,7 +1205,6 @@
                 'sec.bootcmd': '开机命令 & 测试命令', 'sec.startstop': '启停功能',
                 'sec.update': '二进制更新',
                 'filter.all': '全显示', 'filter.running': '已运行', 'filter.stopped': '已停止',
-                'filter.autoStart': '自启动', 'filter.autoStop': '非自启动',
                 'btn.refresh': '刷新', 'btn.usage': '占用', 'btn.sort': '排序', 'btn.sortOk': '确认', 'btn.add': '添加',
                 'btn.edit': '编辑', 'btn.delete': '删除', 'btn.save': '保存', 'btn.cancel': '取消',
                 'btn.ok': '确定', 'btn.log': '日志', 'btn.passwd': '修改密码', 'btn.token': 'Token',
@@ -1278,8 +1281,10 @@
                 'btn.wifiOn': '连接启停组 ({n})', 'btn.wifiOff': '断开启停组 ({n})',
                 'label.ssid': 'Wi-Fi SSID / 名称', 'ph.ssid': '两组共用，每行一个，留空 = 任意 Wi-Fi',
                 'modal.svcEdit': '编辑 {type} 服务', 'modal.svcAddType': '添加 {type} 服务', 'modal.svcTypeBinary': '二进制',
-                'label.autoKeep': '自动启动 & 保活', 'label.svcName': '服务名称 *（必须）',
+                'label.autoKeep': '自启动 & 保活', 'label.svcName': '服务名称 *（必须）',
+                'ph.svcName': '支持字母、数字、._-（首字符字母或数字）',
                 'label.svcPort': '端口（仅标识，非执行参数）', 'ph.svcPort': '用于打开 Web 页',
+                'label.svcNote': '备注（可空）', 'ph.svcNote': '记录服务用途等备注',
                 'label.svcCmd': '启动命令 *（必须）', 'label.rootRun': 'root 运行',
                 'btn.configFile': '配置文件', 'btn.pickCfg': '选择配置文件', 'btn.clearCfg': '清除配置文件',
                 'cfg.searchReplace': '搜索/替换', 'cfg.gotoLine': '跳转到行', 'cfg.prev': '上一个', 'cfg.next': '下一个',
@@ -1295,10 +1300,10 @@
                 'cfg.tooLarge': '配置文件超过 64KB', 'cfg.title': '配置文件 - {name}',
                 'cfg.binaryWarn': '检测到二进制内容（含 NUL），保存可能损坏文件，请谨慎操作',
                 'toast.cfgSavedRestart': '配置文件已保存，重启服务后生效',
-                'toast.badCfg': '配置文件路径无效',
+                'toast.badCfg': '配置文件路径无效', 'toast.badNote': '备注不能含「|」且不超过 512 字',
                 'confirm.unsavedTitle': '未保存的修改', 'confirm.unsavedMsg': '配置文件有未保存的修改，确定要丢弃吗？', 'confirm.discardBtn': '丢弃',
-                'ph.svcCmd': '并行多服务用 & 分隔，如 a & b ，nginx 等守护进程需前台运行：nginx -g \'daemon off;\'；且命令中不含管道符 | ',
-                'label.svcEnd': '收尾命令（服务停止后执行一次）',
+                'ph.svcCmd': '并行多服务用 & 分隔，如 a & b ，nginx 等守护进程需前台运行：nginx -g \'daemon off;\'',
+                'label.svcEnd': '收尾命令（服务停止后执行一次）', 'label.svcEndShort': '收尾命令',
                 'ph.svcEnd': '可放如：清理注入的 iptables 规则、清理可能的进程残留、删临时文件等命令',
                 'hint.svcEnd': '若放同步命令执行会阻塞停止操作，请避免长时间命令',
                 'label.proxyPrefix': 'GitHub 代理加速前缀', 'ph.proxyPrefix': '留空直连',
@@ -1351,7 +1356,7 @@
                 'toast.openFail': '打开失败', 'toast.invalid': '数据无效，请修正',
                 'toast.listCleanFail': '名单清理保存失败',
                 'toast.delPending': '上次删除正在后台保存，请稍候',
-                'toast.required': '请填写必填项', 'toast.noPipe': '启动命令不支持竖线「|」，管道可写 sh -c \'命令1 | 命令2\'',
+                'toast.required': '请填写必填项',
                 'toast.dupName': '已存在同名配置项', 'toast.rootFail': 'root 运行开关保存失败',
                 'toast.checkDone': '发现 {n} 个可更新条目',
                 'toast.checkAllLatest': '全部条目均为最新版本', 'toast.checkFail': '检查失败',
@@ -1375,7 +1380,7 @@
                 'err.loginMany': '尝试过多，请稍后再试', 'err.loginFail': '登录失败',
                 'err.loginHttp': '登录失败（HTTP {code}）：{msg}', 'err.loginReq': '登录请求失败：{msg}',
                 'err.pwOld': '请输入旧密码', 'err.pwShort': '密码至少 6 位', 'err.pwDiff': '两次输入不一致',
-                'err.nameChars': '名称只能包含字母数字._-', 'err.nameNum': '名称不能为纯数字',
+                'err.nameChars': '名称只能包含字母数字._-',
                 'err.nameSys': '名称与系统进程冲突，请更换',
                 'oplog.exec': '执行：', 'oplog.result': '结果（返回信息）：', 'oplog.none': '暂无调用记录',
                 'err.notLoggedIn': '未登录', 'err.timeoutBackend': '请求超时（后端无响应）',
@@ -1394,7 +1399,6 @@
                 'sec.bootcmd': 'Boot & Test Commands', 'sec.startstop': 'Start / Stop Rules',
                 'sec.update': 'Binary Updates',
                 'filter.all': 'All', 'filter.running': 'Running', 'filter.stopped': 'Stopped',
-                'filter.autoStart': 'Auto-start', 'filter.autoStop': 'No auto-start',
                 'btn.refresh': 'Refresh', 'btn.usage': 'Usage', 'btn.sort': 'Sort', 'btn.sortOk': 'Done', 'btn.add': 'Add',
                 'btn.edit': 'Edit', 'btn.delete': 'Delete', 'btn.save': 'Save', 'btn.cancel': 'Cancel',
                 'btn.ok': 'OK', 'btn.log': 'Logs', 'btn.passwd': 'Change Password',
@@ -1477,9 +1481,11 @@
                 'modal.svcEdit': 'Edit {type} Service',
                 'modal.svcAddType': 'Add {type} Service', 'modal.svcTypeBinary': 'Binary',
                 'label.autoKeep': 'Auto-start & keep-alive',
+                'ph.svcName': 'Letters, digits, . _ - (first char letter or digit)',
                 'label.svcName': 'Service Name * (required)',
                 'label.svcPort': 'Port (label only)',
                 'ph.svcPort': 'Used to open a web page',
+                'label.svcNote': 'Note (optional)', 'ph.svcNote': 'Notes about this service',
                 'label.svcCmd': 'Start Command * (required)', 'label.rootRun': 'Run as root',
                 'btn.configFile': 'Config File', 'btn.pickCfg': 'Choose config file', 'btn.clearCfg': 'Clear config file',
                 'cfg.searchReplace': 'Find & Replace', 'cfg.gotoLine': 'Go to Line', 'cfg.prev': 'Prev', 'cfg.next': 'Next',
@@ -1495,10 +1501,10 @@
                 'cfg.tooLarge': 'Config file exceeds 64KB', 'cfg.title': 'Config File - {name}',
                 'cfg.binaryWarn': 'Binary content detected (NUL bytes); saving may corrupt the file',
                 'toast.cfgSavedRestart': 'Config saved; restart the service to apply',
-                'toast.badCfg': 'Invalid config file path',
+                'toast.badCfg': 'Invalid config file path', 'toast.badNote': 'Note cannot contain "|" and must be at most 512 characters',
                 'confirm.unsavedTitle': 'Unsaved Changes', 'confirm.unsavedMsg': 'The config file has unsaved changes. Discard them?', 'confirm.discardBtn': 'Discard',
-                'ph.svcCmd': 'Use & for parallel services, e.g. a & b. Daemons must run in the foreground: nginx -g \'daemon off;\'. No pipe | allowed',
-                'label.svcEnd': 'Finish Command (runs once after the service stops)',
+                'ph.svcCmd': 'Use & for parallel services, e.g. a & b. Daemons must run in the foreground: nginx -g \'daemon off;\'.',
+                'label.svcEnd': 'Finish Command (runs once after the service stops)', 'label.svcEndShort': 'Finish Command',
                 'ph.svcEnd': 'e.g. flush injected iptables rules, clean leftover processes, delete temp files',
                 'hint.svcEnd': 'A blocking command stalls the stop operation — keep it short',
                 'label.proxyPrefix': 'GitHub Proxy Prefix', 'ph.proxyPrefix': 'Empty = direct',
@@ -1558,7 +1564,6 @@
                 'toast.listCleanFail': 'Failed to save name-list cleanup',
                 'toast.delPending': 'Previous delete is still saving in background, please wait',
                 'toast.required': 'Fill in the required fields',
-                'toast.noPipe': 'Pipes are not supported — wrap them as sh -c \'cmd1 | cmd2\'',
                 'toast.dupName': 'A service with this name already exists',
                 'toast.checkDone': '{n} update(s) available',
                 'toast.checkAllLatest': 'All entries are up to date', 'toast.checkFail': 'Check failed',
@@ -1591,7 +1596,6 @@
                 'err.loginReq': 'Login request failed: {msg}', 'err.pwOld': 'Enter the current password',
                 'err.pwShort': 'At least 6 characters', 'err.pwDiff': 'The two entries differ',
                 'err.nameChars': 'Only letters, digits, . _ and - are allowed',
-                'err.nameNum': 'The name cannot be all digits',
                 'err.nameSys': 'This name conflicts with a system process, pick another',
                 'oplog.exec': 'Run:', 'oplog.result': 'Result:', 'oplog.none': 'No calls recorded',
                 'err.notLoggedIn': 'Not logged in', 'err.timeoutBackend': 'Request timed out (backend not responding)',
@@ -1654,14 +1658,10 @@
 
         function clearStatusCache() {
             try { localStorage.removeItem(STATUS_CACHE_KEY); } catch (e) { /* 存储不可用时忽略 */ }
-            try { localStorage.removeItem(STATUS_BOOT_KEY); } catch (e) { /* 存储不可用时忽略 */ }
         }
 
         function saveStatusCache(d) {
             try { localStorage.setItem(STATUS_CACHE_KEY, JSON.stringify({ t: Date.now(), d })); } catch (e) { /* 存储不可用时忽略 */ }
-            try {
-                if (d && d.boot_id !== undefined) localStorage.setItem(STATUS_BOOT_KEY, String(d.boot_id));
-            } catch (e) { /* 存储不可用时忽略 */ }
         }
 
         function loadStatusCache() {
@@ -1921,10 +1921,9 @@
         // 仍为默认密码时先阻塞改密，否则预热三页数据
         async function httpEnterApp(who) {
             if (who && who.must_change_password) { showForcePasswd(); return; }
-            // 状态页首屏优先，其余两项随后补（httpd 串行处理 CGI，并行会拖慢首屏）
+            // 状态页首屏优先，配置页数据等首屏出帧后再预热
             await loadStatus(true);
-            loadConfigSvcs(true, true);
-            loadConfigSettings(true, true);
+            preloadConfigAfterPaint();
         }
 
         async function httpLogin() {
@@ -2552,10 +2551,8 @@
                 d.termux_services = filterPendingRows(d.termux_services);
                 d.binary_services = filterPendingRows(d.binary_services);
                 // 跨重启识别：后端 boot_id 变化说明设备已重启，不再用本次之前的覆盖写入
-                try {
-                    const lastBoot = localStorage.getItem(STATUS_BOOT_KEY);
-                    if (lastBoot !== null && d.boot_id !== undefined && String(d.boot_id) !== String(lastBoot)) clearStatusCache();
-                } catch (e) { /* 存储不可用时忽略 */ }
+                const lastBoot = statusData.boot_id;
+                if (lastBoot !== undefined && d.boot_id !== undefined && String(d.boot_id) !== String(lastBoot)) clearStatusCache();
                 statusData = d;
                 isStatusLoaded = true;
                 saveStatusCache(d);
@@ -2565,6 +2562,14 @@
             } catch (e) {
                 renderStatusFailure(t('toast.parseFail'));
             }
+        }
+
+        // 首屏状态渲染出帧后再预热配置页：管理器 exec 同步阻塞，直接调用会拖住状态页绘制
+        function preloadConfigAfterPaint() {
+            requestAnimationFrame(() => setTimeout(() => {
+                loadConfigSvcs(true, true);
+                loadConfigSettings(true, true);
+            }, 0));
         }
 
         function renderStatusFromCache() {
@@ -2658,14 +2663,13 @@
             return n === null ? escapeHtml(p) : 'port:' + n;
         }
 
-        // 条目信息（名称 + 端口 + auto 标签 + root 标签，Termux 命中 root 名单才加）。
-        // showAuto：状态页不显示 auto——左侧圆点已是当前运行状态，再给绿 start/红 stop 会与之混淆；
-        // 配置页保留，那里无状态圆点，auto 标签是「是否自动启动」的唯一表达。
-        function svcItemInfo(s, isTermux, showAuto) {
-            const autoTag = showAuto
-                ? `<span class="tag ${s.auto === 'start' ? 'tag-on' : 'tag-off'}">${escapeHtml(s.auto)}</span>` : '';
-            const rootTag = (isTermux && configData.termux_root_names.has(s.name))
-                ? `<span class="tag tag-root">root</span>` : '';
+        // 条目信息（名称 + 端口 + auto 标签 + root 标签）。
+        // showAuto：状态页不显示 auto（左侧圆点已是运行状态）；配置页仅 auto=true 显示绿色 auto 标签。
+        // root：状态页取条目 root 字段（后端算好），配置页取设置里的 root 名单。
+        function svcItemInfo(s, isTermux, showAuto, root) {
+            const autoTag = showAuto && s.auto === 'true'
+                ? '<span class="tag tag-on">auto</span>' : '';
+            const rootTag = root ? `<span class="tag tag-root">root</span>` : '';
             return `
                     <div class="item-info">
                         <div class="item-name"><span title="${escapeHtml(s.name)}">${escapeHtml(s.name)}</span></div>
@@ -2754,9 +2758,7 @@
             const hasAny = !!(services && services.length);
             const list = hasAny ? services.filter(s => statusFilter === 'all'
                 || (statusFilter === 'running' && s.status === 'running')
-                || (statusFilter === 'stopped' && s.status !== 'running')
-                || (statusFilter === 'auto-start' && s.auto === 'start')
-                || (statusFilter === 'auto-stop' && s.auto === 'stop')) : [];
+                || (statusFilter === 'stopped' && s.status !== 'running')) : [];
             if (!list.length) { el.innerHTML = `<div class="empty">${hasAny ? t('empty.noMatch') : t('empty.none')}</div>`; return; }
             el.innerHTML = list.map((s, i) => {
                 const running = s.status === 'running';
@@ -2771,7 +2773,7 @@
                 return `
                 <div class="item" onclick="toggleExpand('${id}', ${i}, event)">
                     <span class="dot ${running ? 'dot-on' : 'dot-off'}"></span>
-                    ${svcItemInfo(s, isTermux, false)}
+                    ${svcItemInfo(s, isTermux, false, isTermux && !!s.root)}
                     <div class="actions" onclick="event.stopPropagation()">
                         ${running
                             ? openBtn + iconBtn('restart', 'btn-restart btn-wide', `restartSvc('${s.name}')`, 'btn.restart') + iconBtn('stop', 'btn-danger btn-wide', `stopSvc('${s.name}')`, 'btn.stop') + iconBtn('log', 'btn-wide', `showLog('${s.name}')`, 'btn.log')
@@ -2781,7 +2783,16 @@
                     </div>
                 </div>
                 <div class="expand" id="expand-${id}-${i}" data-name="${escapeHtml(s.name)}" data-running="${running ? 1 : 0}" style="display:none;">
-                    <textarea class="expand-textarea" readonly ondblclick="copyToClipboard(this)" oninput="autoResize(this)">${escapeHtml(displayCmd(s.cmd))}</textarea>
+                    <div class="expand-meta" style="display:none;">
+                        <span class="expand-uptime"></span>
+                        <span class="expand-note"></span>
+                    </div>
+                    <div class="expand-section">
+                        <textarea class="expand-textarea expand-cmd" readonly ondblclick="copyToClipboard(this)" oninput="autoResize(this)"></textarea>
+                    </div>
+                    <div class="expand-section expand-end" style="display:none;">
+                        <textarea class="expand-textarea expand-end-cmd" readonly ondblclick="copyToClipboard(this)" oninput="autoResize(this)"></textarea>
+                    </div>
                 </div>`;
             }).join('');
         }
@@ -2792,9 +2803,9 @@
             if (!parseSuccess(r)) toast(t('toast.openFail'), true);
         }
 
-        // 命令解转义：字面 \n \t \" \\ → 明文；单遍替换防 \\n 被二次解码
+        // 命令解转义：字面 \n \t \" \\ \x7c → 明文；单遍替换防 \\n 被二次解码
         function displayCmd(s) {
-            return String(s || '').replace(/\\(\\|n|t|")/g, (m, g) => g === 'n' ? '\n' : g === 't' ? '\t' : g);
+            return String(s || '').replace(/\\(\\|n|t|"|x7c)/g, (m, g) => g === 'n' ? '\n' : g === 't' ? '\t' : g === 'x7c' ? '|' : g);
         }
 
         // 秒 -> "x天x小时x分"（大单位优先，最小粒度分钟；不足 1 分钟单独提示）
@@ -2807,7 +2818,7 @@
             return m + t('uptime.min');
         }
 
-        // 命令保存归一：每行补 ; 保留换行，转义为字面 \n 单行存储；三个 replace 顺序敏感（先双写 \ 再产新转义，调换会二次转义）
+        // 命令保存归一：转义成单行存储（\n 换行、\" 引号、\x7c 管道符）；顺序敏感（先双写 \ 再产新转义）
         function normalizeCmd(raw) {
             const lines = String(raw || '').split('\n');
             const parts = [];
@@ -2817,7 +2828,7 @@
             });
             // 去末尾空白与分号：空行防拼 "; wait" 出空语句，分号防叠成 ";;"
             let joined = parts.join('\n').replace(/[\s;]+$/, '');
-            return joined.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
+            return joined.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\|/g, '\\x7c');
         }
 
         function toggleExpand(id, idx, e) {
@@ -2827,28 +2838,40 @@
                 const show = el.style.display === 'none';
                 el.style.display = show ? 'block' : 'none';
                 if (show) {
-                    const textarea = el.querySelector('.expand-textarea');
-                    if (textarea) autoResize(textarea);
-                    // 展开时即时拉运行时长（status 高频接口不携带，此处取到的数据最新）
-                    fetchExpandUptime(el);
+                    el.querySelectorAll('.expand-textarea').forEach(autoResize);
+                    // 展开时按需取命令与运行时长（status 只带列表基础项）
+                    fetchExpandDetail(el);
                 }
             }
         }
 
-        // 展开区运行时长：svcuptime 单服务查询；拉取期间收起则丢弃结果
-        async function fetchExpandUptime(el) {
-            if (el.dataset.running !== '1' || !el.dataset.name) return;
-            const r = await invoke('svcuptime ' + sq(el.dataset.name));
-            if (r.errno !== 0 || !r.stdout) return;
-            let up = 0;
-            try { up = Number(JSON.parse(r.stdout).uptime) || 0; } catch (e) { return; }
-            const old = el.querySelector('.expand-uptime');
-            if (old) old.remove();
-            if (el.style.display === 'none') return;
-            const div = document.createElement('div');
-            div.className = 'expand-uptime';
-            div.textContent = t('expand.uptime', { t: formatUptime(up) });
-            el.insertBefore(div, el.firstChild);
+        // 展开区详情：svcdetail 单服务按需取命令与运行时长；拉取期间收起则丢弃结果
+        async function fetchExpandDetail(el) {
+            if (!el.dataset.name || el.dataset.detailLoaded === '1') return;
+            const r = await invoke('svcdetail ' + sq(el.dataset.name));
+            if (!el.isConnected || el.style.display === 'none') return;
+            if (r.errno === 401 || r.errno === 404) return;
+            let d = null;
+            if (r.errno === 0 && r.stdout) {
+                try { d = JSON.parse(r.stdout); } catch (e) { d = null; }
+            }
+            if (!d) { toast(t('toast.refreshFail'), true); return; }
+            el.dataset.detailLoaded = '1';
+            const cmdArea = el.querySelector('.expand-cmd');
+            if (cmdArea) { cmdArea.value = displayCmd(d.cmd || ''); autoResize(cmdArea); }
+            const endArea = el.querySelector('.expand-end-cmd');
+            if (endArea) { endArea.value = displayCmd(d.endcmd || ''); autoResize(endArea); }
+            const endSection = el.querySelector('.expand-end');
+            if (endSection) endSection.style.display = d.endcmd ? 'block' : 'none';
+            const meta = el.querySelector('.expand-meta');
+            const upEl = el.querySelector('.expand-uptime');
+            const noteEl = el.querySelector('.expand-note');
+            const upText = el.dataset.running === '1'
+                ? t('expand.uptime', { t: formatUptime(Number(d.uptime) || 0) }) : '';
+            const noteText = d.note || '';
+            if (upEl) upEl.textContent = upText;
+            if (noteEl) noteEl.textContent = noteText;
+            if (meta) meta.style.display = (upText || noteText) ? 'flex' : 'none';
         }
 
         function autoResize(el) {
@@ -3028,18 +3051,18 @@
         // type='termux' -> configData.termux_services；type='binary' -> configData.binary_services
         function svcArr(type) { return type === 'termux' ? configData.termux_services : configData.binary_services; }
 
-        // 管道行解析：两类统一 6 段 name|port|auto|cmd|cfg|end_cmd（旧格式由后端迁移补空 cfg/end_cmd，前端不兼容）
+        // 管道行解析：两类统一 7 段 name|port|note|auto|cmd|end_cmd|cfg（旧格式由后端迁移补空/重排，前端不兼容）
         function parseRows(str, type) {
             const arr = [];
             (str || '').split('\n').forEach(line => {
                 const p = line.trim().split('|');
-                if (p.length >= 6) arr.push({ name: p[0], port: p[1], auto: p[2], cmd: p[3], cfg: p[4], end: p.slice(5).join('|') });
+                if (p.length >= 7) arr.push({ name: p[0], port: p[1], note: p[2], auto: p[3], cmd: p[4], end: p[5], cfg: p[6] });
             });
             return arr;
         }
 
         function stringifyRows(arr, type) {
-            return arr.map(s => `${s.name}|${s.port || ''}|${s.auto}|${s.cmd}|${s.cfg || ''}|${s.end || ''}`).join('\n');
+            return arr.map(s => `${s.name}|${s.port || ''}|${s.note || ''}|${s.auto}|${s.cmd}|${s.end || ''}|${s.cfg || ''}`).join('\n');
         }
 
         // 配置列表骨架只代表"加载中"：加载失败/后端未就绪时摘掉，回到可手动刷新的空态
@@ -3210,7 +3233,7 @@
                        ${iconBtn('delete', 'btn-danger btn-wide', `confirmDelete('${type}', ${i})`, 'btn.delete')}`;
                 return `
                 <div class="item" ${sorting ? '' : `onclick="openModal('${type}', ${i})"`}>
-                    ${svcItemInfo(s, isTermux, true)}
+                    ${svcItemInfo(s, isTermux, true, isTermux && configData.termux_root_names.has(s.name))}
                     <div class="actions" onclick="event.stopPropagation()">${actions}</div>
                 </div>`;
             };
@@ -3900,10 +3923,15 @@
         let binListSearch = '';
         let binListInstalled = new Set();
         let binListPollTimer = null;
+        let binListRefreshTimer = null;
+        let binListRefreshGen = 0;
+        let binListHasCache = { service: false, runtime: false };
+        const BINLIST_REFRESH_POLL_MS = 1000;
 
         function closeBinListModal() {
             binListSeq++;
             stopBinListPoll();
+            stopBinListRefreshPoll();
             hideAnyModal('modal-bintip');
             hideAnyModal('modal-binlist');
         }
@@ -3923,6 +3951,40 @@
         function startBinListPoll() {
             if (binListPollTimer) clearInterval(binListPollTimer);
             binListPollTimer = setInterval(pollBinListStatus, LOG_POLL_MS);
+        }
+
+        function stopBinListRefreshPoll() {
+            binListRefreshGen++;
+            if (binListRefreshTimer) { clearTimeout(binListRefreshTimer); binListRefreshTimer = null; }
+        }
+
+        function binListCmd(sub, kind) {
+            return kind === 'runtime' ? sub + ' runtime' : sub;
+        }
+
+        function showBinListError(msg) {
+            binListItems = [];
+            const body = document.getElementById('binlist-body');
+            if (body) body.innerHTML = '<div class="empty">' + escapeHtml(msg || t('binList.fail')) + '</div>';
+        }
+
+        async function fetchBinListCache(kind) {
+            const r = await invoke(binListCmd('binlist', kind));
+            if (r.errno === 401 || r.errno === 404) return { authLost: true };
+            let data = null;
+            if (r.errno === 0 && r.stdout) {
+                try { data = JSON.parse(r.stdout); } catch (e) { data = null; }
+            }
+            if (!data || !Array.isArray(data.list)) return { fail: true, text: binListFailText(r) };
+            return { cached: !!data.cached, list: data.list };
+        }
+
+        function applyBinListItems(kind, list, keepScroll) {
+            const body = document.getElementById('binlist-body');
+            const top = keepScroll && body ? body.scrollTop : 0;
+            binListItems = list.filter(kind === 'runtime' ? isValidRuntimeItem : isValidBinListItem);
+            renderBinList();
+            if (keepScroll && body) body.scrollTop = top;
         }
 
         function binListFailText(r) {
@@ -4062,40 +4124,104 @@
             const body = document.getElementById('binlist-body');
             const sortSel = document.getElementById('binlist-sort');
             const searchEl = document.getElementById('binlist-search');
+            const keepShown = document.getElementById('modal-binlist').classList.contains('show') && binListItems.length > 0;
             if (sortSel) sortSel.value = binListSort;
             if (searchEl) searchEl.value = binListSearch;
-            body.innerHTML = '<div class="empty">' + escapeHtml(t('empty.loading')) + '</div>';
+            stopBinListRefreshPoll();
+            if (!keepShown) body.innerHTML = '<div class="empty">' + escapeHtml(t('empty.loading')) + '</div>';
             showAnyModal('modal-binlist');
-            // 先让弹窗和加载态完成一次绘制：管理器通道 exec 为同步调用，直接请求会卡住 UI
-            await new Promise(resolve => setTimeout(resolve, 50));
+            // 先让弹窗和加载态完成一次绘制，再读本地缓存：管理器通道 exec 为同步调用
+            if (!keepShown) await new Promise(resolve => setTimeout(resolve, 50));
             if (seq !== binListSeq || kind !== binListTab) return;
-            const r = await invoke(kind === 'runtime' ? 'binlist runtime' : 'binlist');
+            const cached = await fetchBinListCache(kind);
             if (seq !== binListSeq || kind !== binListTab) return;
-            if (r.errno === 401 || r.errno === 404) return; // 已弹登录页
-            let list = null;
-            if (r.errno === 0 && r.stdout) {
-                try {
-                    const data = JSON.parse(r.stdout);
-                    if (Array.isArray(data)) {
-                        list = data;
-                    } else if (data && Array.isArray(data.list)) {
-                        list = data.list;
-                        if (data.cached && data.timeout) toast(t('toast.binListTimeoutCache'));
-                    }
-                } catch (e) { list = null; }
-            }
-            if (!Array.isArray(list)) {
+            if (cached && cached.authLost) return;
+            const hasCache = !!(cached && cached.cached && Array.isArray(cached.list));
+            binListHasCache[kind] = hasCache;
+            if (hasCache) {
+                applyBinListItems(kind, cached.list, keepShown);
+                await loadBinInstalled();
+                if (seq !== binListSeq || kind !== binListTab) return;
+                const top = keepShown ? body.scrollTop : 0;
+                renderBinList();
+                if (keepShown) body.scrollTop = top;
+            } else if (!keepShown) {
                 binListItems = [];
-                body.innerHTML = '<div class="empty">' + escapeHtml(binListFailText(r)) + '</div>';
-                return;
+                body.innerHTML = '<div class="empty">' + escapeHtml(t('empty.loading')) + '</div>';
             }
-            binListItems = list.filter(kind === 'runtime' ? isValidRuntimeItem : isValidBinListItem);
-            renderBinList();
-            await loadBinInstalled();
-            if (seq !== binListSeq || kind !== binListTab) return;
             await syncBinListStatus();
             if (seq !== binListSeq || kind !== binListTab) return;
-            renderBinList();
+            if (hasCache) {
+                const top = keepShown ? body.scrollTop : 0;
+                renderBinList();
+                if (keepShown) body.scrollTop = top;
+            }
+            // 缓存先显示，随后立即拉起后台刷新并只轮询运行中的任务
+            const rr = await invoke(binListCmd('binlistrefresh', kind));
+            if (seq !== binListSeq || kind !== binListTab) return;
+            if (rr.errno === 401 || rr.errno === 404) return;
+            let rd = null;
+            if (rr.errno === 0 && rr.stdout) {
+                try { rd = JSON.parse(rr.stdout); } catch (e) { rd = null; }
+            }
+            if (!rd || rd.success === false) {
+                if (!hasCache) showBinListError(binListFailText(rr));
+                return;
+            }
+            startBinListRefreshPoll(seq, kind, rd.job ? String(rd.job) : '');
+        }
+
+        function startBinListRefreshPoll(seq, kind, job) {
+            if (binListRefreshTimer) { clearTimeout(binListRefreshTimer); binListRefreshTimer = null; }
+            const gen = ++binListRefreshGen;
+            const tick = async () => {
+                binListRefreshTimer = null;
+                if (gen !== binListRefreshGen || seq !== binListSeq || kind !== binListTab) return;
+                if (!document.getElementById('modal-binlist').classList.contains('show')) return;
+                const r = await invoke(binListCmd('binliststatus', kind));
+                if (gen !== binListRefreshGen || seq !== binListSeq || kind !== binListTab) return;
+                if (r.errno === 401 || r.errno === 404) return;
+                let d = null;
+                if (r.errno === 0 && r.stdout) {
+                    try { d = JSON.parse(r.stdout); } catch (e) { d = null; }
+                }
+                if (!d || d.success === false) {
+                    if (!binListHasCache[kind]) showBinListError(binListFailText(r));
+                    return;
+                }
+                if (job && d.job && String(d.job) !== job) return;
+                if (d.running || d.state === 'starting' || d.state === 'running') {
+                    binListRefreshTimer = setTimeout(tick, BINLIST_REFRESH_POLL_MS);
+                    return;
+                }
+                if (d.state === 'updated') {
+                    binListHasCache[kind] = true;
+                    const cached = await fetchBinListCache(kind);
+                    if (gen !== binListRefreshGen || seq !== binListSeq || kind !== binListTab) return;
+                    if (cached && Array.isArray(cached.list)) {
+                        applyBinListItems(kind, cached.list, true);
+                        // 冷缓存首开补查已安装项，避免已安装项显示成下载
+                        await loadBinInstalled();
+                        if (gen !== binListRefreshGen || seq !== binListSeq || kind !== binListTab) return;
+                        const body = document.getElementById('binlist-body');
+                        const top = body ? body.scrollTop : 0;
+                        renderBinList();
+                        if (body) body.scrollTop = top;
+                    }
+                    return;
+                }
+                if (d.state === 'failed') {
+                    if (binListHasCache[kind]) {
+                        if (d.timeout) toast(t('toast.binListTimeoutCache'));
+                    } else {
+                        const err = d.error ? String(d.error) : '';
+                        showBinListError(err ? (t('binList.fail') + '：' + err) : t('binList.fail'));
+                    }
+                    return;
+                }
+                if (d.state === 'idle' && !binListHasCache[kind]) showBinListError(t('binList.fail'));
+            };
+            binListRefreshTimer = setTimeout(tick, BINLIST_REFRESH_POLL_MS);
         }
 
         async function openBinListModal() {
@@ -4407,14 +4533,14 @@
         function openModal(type, idx) {
             const editing = typeof idx === 'number' && idx >= 0;
             const s = editing ? svcArr(type)[idx]
-                : { name: '', port: '', auto: 'start', cmd: '', end: '', cfg: '' };
+                : { name: '', port: '', auto: 'true', cmd: '', end: '', cfg: '' };
             const label = type === 'termux' ? 'Termux' : t('modal.svcTypeBinary');
             document.getElementById('edit-svc-type').value = type;
             document.getElementById('modal-svc-title').textContent = editing ? t('modal.svcEdit', { type: label }) : t('modal.svcAddType', { type: label });
             document.getElementById('edit-svc-idx').value = editing ? idx : -1;
             document.getElementById('input-svc-name').value = s.name;
             document.getElementById('input-svc-port').value = s.port || '';
-            document.getElementById('input-svc-auto').checked = s.auto !== 'stop';
+            document.getElementById('input-svc-auto').checked = s.auto === 'true';
             // root 运行仅 Termux 服务可选：binary 本身就是 root，开关无意义
             document.getElementById('svc-root-wrap').style.display = type === 'termux' ? 'flex' : 'none';
             document.getElementById('input-svc-root').checked = type === 'termux' && configData.termux_root_names.has(s.name);
@@ -4422,6 +4548,7 @@
             document.getElementById('input-svc-stop').value = endVal;
             document.getElementById('svc-stop-box').style.display = endVal ? 'block' : 'none';
             document.getElementById('input-svc-cfg').value = s.cfg || '';
+            document.getElementById('input-svc-note').value = s.note || '';
             document.getElementById('input-svc-cmd').value = displayCmd(s.cmd);
             showAnyModal('modal-svc');
         }
@@ -4439,7 +4566,7 @@
             return document.getElementById('edit-svc-type').value === 'binary' ? 'binary' : 'termux';
         }
 
-        // 服务表单 <-> JSON：5 字段与存储行同构（cmd/end 存储态为字面 \n 单行，直接取输入框原始值往返无损）。
+        // 服务表单 <-> JSON：导出/导入使用界面明文（真实管道符/换行），保存时再经 normalizeCmd 统一转义。
         // kind 标记导出来源（termux/binary），导入时弹窗类型不符即报错；root 是 Termux 专属展示开关（termux_root_names 名单键），
         // binary 本身即 root，无此开关也不导出该字段。
         function svcFormJson() {
@@ -4451,6 +4578,7 @@
                 auto: el('input-svc-auto').checked,
                 cmd: el('input-svc-cmd').value,
                 cfg: el('input-svc-cfg').value,
+                note: el('input-svc-note').value.trim(),
                 end: el('svc-stop-box').style.display === 'none' ? '' : el('input-svc-stop').value
             };
             if (data.kind === 'termux') data.root = el('input-svc-root').checked;
@@ -4461,9 +4589,10 @@
             const el = id => document.getElementById(id);
             el('input-svc-name').value = s.name;
             el('input-svc-port').value = s.port;
-            el('input-svc-auto').checked = s.auto;
+            el('input-svc-auto').checked = s.auto !== false && s.auto !== 'false';
             el('input-svc-cmd').value = s.cmd;
             el('input-svc-cfg').value = s.cfg || '';
+            el('input-svc-note').value = s.note || '';
             el('input-svc-stop').value = s.end;
             // 与 openModal 同规则：收尾命令有值才展开输入区
             el('svc-stop-box').style.display = s.end ? 'block' : 'none';
@@ -4497,18 +4626,18 @@
             const s = {
                 name: String(v.name || '').trim(),
                 port: String(v.port || '').trim(),
-                auto: v.auto !== false && v.auto !== 'stop',
+                auto: v.auto !== false && v.auto !== 'false' && v.auto !== 'stop',
                 cmd: String(v.cmd || ''),
                 cfg: String(v.cfg || ''),
+                note: String(v.note || '').trim(),
                 end: String(v.end || ''),
                 root: v.root === true || v.root === '1'
             };
-            // 与保存路径同规则：name 非空合法、cmd 非空无管道、port 复用打开按钮的 1~65535 判定（可空）；cfg 须为合法相对路径
+            // 与保存路径同规则：name 非空合法、cmd 非空（管道符保存时自动转义）、port 复用 1~65535 判定（可空）、cfg 合法相对路径
             if (!s.name || !s.cmd
                 || !/^[A-Za-z0-9._-]+$/.test(s.name)
                 || (s.port && parseValidPort(s.port) === null)
-                || !isValidCfgPath(s.cfg)
-                || /[|]/.test(s.cmd) || /[|]/.test(s.end)) {
+                || !isValidCfgPath(s.cfg)) {
                 errEl.textContent = t('toast.importBad');
                 return null;
             }
@@ -4541,14 +4670,15 @@
             const s = {
                 name: el('input-svc-name').value.trim(),
                 port: el('input-svc-port').value.trim(),
-                auto: el('input-svc-auto').checked ? 'start' : 'stop',
+                auto: el('input-svc-auto').checked ? 'true' : 'false',
                 cmd: normalizeCmd(el('input-svc-cmd').value),
                 cfg: el('input-svc-cfg').value,
+                note: el('input-svc-note').value.trim(),
                 end: normalizeCmd(el('input-svc-stop').value)
             };
             if (!s.name || !s.cmd) { toast(t('toast.required'), true); return; }
-            if (/[|]/.test(s.cmd)) { toast(t('toast.noPipe'), true); return; }
             if (!isValidCfgPath(s.cfg)) { toast(t('toast.badCfg'), true); return; }
+            if (/[|]/.test(s.note) || s.note.length > 512) { toast(t('toast.badNote'), true); return; }
             const nameErr = checkServiceName(s.name);
             if (nameErr) { toast(t(nameErr), true); return; }
             // 全服务项查重：pid/日志/Wi-Fi 选择均按 name 索引，跨类同名必冲突（编辑排除自身）
@@ -5301,10 +5431,9 @@
             }
             const ok = await initModuleDir();
             if (!ok || !MODDIR) return;
-            // 进入即预热三页数据：状态页首屏优先，其余两项随后补（httpd 串行处理 CGI，并行会拖慢首屏）
+            // 状态页首屏优先，配置页数据等首屏出帧后再预热
             await loadStatus(true);
-            loadConfigSvcs(true, true);
-            loadConfigSettings(true, true);
+            preloadConfigAfterPaint();
         }
         init();
     </script>
