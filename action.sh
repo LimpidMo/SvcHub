@@ -82,7 +82,7 @@ clear_log() {
 
 # 行列表 -> JSON 对象数组：单个 awk 完成转义与状态注入，避免逐字段 fork。
 # $1=运行名单（经 ENVIRON 传入） $2=输出头部(1/0) $3=boot_id $4=server_dir $5=全部 root(1/0) $6=termux root 名单；
-# 行列表从 stdin 读；两类内存统一 7 段 name|port|note|auto|cmd|end_cmd|cfg，只输出基础项 name/port/status/root/cfg。
+# 行列表从 stdin 读；两类内存统一 7 段 name|port|note|auto|cmd|end_cmd|cfg，输出基础项 name/port/status/root/cfg/auto。
 rows_to_json() {
 	RUNSET=$1 HEAD=$2 BOOT_ID=$3 SERVER_DIR_V=$4 ROOT_ALL=$5 ROOTS=$6 awk "$AWK_ESC"'
 BEGIN {
@@ -96,7 +96,7 @@ $1 != "" {
 	st = index("\n" runset "\n", "\n" $1 "\n") > 0 ? "running" : "stopped"
 	root = (rootall || index(roots, "\n" $1 "\n") > 0) ? "true" : "false"
 	if (n++) printf ","
-	printf "{\"name\":\"%s\",\"port\":\"%s\",\"status\":\"%s\",\"root\":%s,\"cfg\":\"%s\"}", esc($1), esc($2), st, root, esc($7)
+	printf "{\"name\":\"%s\",\"port\":\"%s\",\"status\":\"%s\",\"root\":%s,\"cfg\":\"%s\",\"auto\":\"%s\"}", esc($1), esc($2), st, root, esc($7), ($4 == "true" ? "true" : "false")
 }
 '
 }
@@ -218,12 +218,9 @@ update_entry_json() {
 	}'
 }
 
-# 读更新条目列表（getupdates）。
-# 条目缺已装版本时顺手实测一次并回写（首次加载即显示版本，无需先点检查）。
-api_get_updates() {
-	load_cfg_sh
-	load_update_conf
-	printf '{"success":true,"items":['
+# 更新条目数组体（[...]，无尾换行）；调用方须先 load_cfg_sh、load_update_conf。
+updates_items_json() {
+	printf '['
 	local line first=1 name _repo _asset target _mode _svc ins vercmd update_ver _auto has
 	while IFS= read -r line; do
 		[ -n "$line" ] || continue
@@ -242,7 +239,17 @@ UEOF
 	done <<EOF
 $UPDATE_ENTRIES
 EOF
-	printf ']}\n'
+	printf ']'
+}
+
+# 读更新条目列表（getupdates）。
+# 条目缺已装版本时顺手实测一次并回写（首次加载即显示版本，无需先点检查）。
+api_get_updates() {
+	load_cfg_sh
+	load_update_conf
+	printf '{"success":true,"items":'
+	updates_items_json
+	printf '}\n'
 }
 
 # 保存更新条目（saveupdates）：stdin 读 key=BASE64 行，只接受 update_entries。
@@ -377,25 +384,53 @@ api_read_log() {
 	}
 }
 
+# 公开设置项 JSON 对象体（{...}，无尾换行）；settings_sep 失败返回 1。
+settings_json_body() {
+	settings_sep "$SETTING_PUBLIC_KEYS" || return 1
+	settings_stream "$SETTING_PUBLIC_KEYS" "$SV_SEP" | awk -v sep="$SV_SEP" "$AWK_ESC"'function emit(k, v) { printf "%s\"%s\":\"%s\"", (n++ ? "," : ""), k, esc(v) }
+BEGIN { printf "{" }'"$AWK_KV_STREAM"' END { printf "}" }'
+}
+
 # 设置页按需读：SETTING_PUBLIC_KEYS（SETTING_KEYS 去掉哈希与 Token）。
 # 记录流交给单次 awk 输出 JSON，值含换行/引号也能按原样还原。
 api_get_settings() {
 	load_cfg_sh
-	settings_sep "$SETTING_PUBLIC_KEYS" || { json_fail '配置编码错误'; exit 1; }
-	settings_stream "$SETTING_PUBLIC_KEYS" "$SV_SEP" | awk -v sep="$SV_SEP" "$AWK_ESC"'function emit(k, v) { printf "%s\"%s\":\"%s\"", (n++ ? "," : ""), k, esc(v) }
-BEGIN { printf "{" }'"$AWK_KV_STREAM"' END { printf "}\n" }'
+	settings_json_body || { json_fail '配置编码错误'; exit 1; }
+	printf '\n'
+}
+
+# 服务行 JSON 字段体（termux_services/binary_services，无外层花括号）。
+services_json_fields() {
+	printf '"termux_services":"'
+	printf '%s' "$TERMUX_SERVICES" | enc_js
+	printf '","binary_services":"'
+	printf '%s' "$BINARY_SERVICES" | enc_js
+	printf '"'
 }
 
 # 服务页按需读：两类服务行（内存 7 段，前端 parseRows 解析）。
 api_get_services() {
 	load_cfg_sh
-	{
-		printf '{"termux_services":"'
-		printf '%s' "$TERMUX_SERVICES" | enc_js
-		printf '","binary_services":"'
-		printf '%s' "$BINARY_SERVICES" | enc_js
-		printf '"}\n'
-	}
+	printf '{'
+	services_json_fields
+	printf ',"server_dir":"'
+	printf '%s' "$SERVER_DIR" | enc_js
+	printf '","sleep_interval":"'
+	printf '%s' "$SLEEP_INTERVAL" | enc_js
+	printf '"}\n'
+}
+
+# 功能设置页合并读（getfunc）：设置项 + 更新条目 + 两类服务一次返回。
+api_get_func() {
+	local settings
+	load_cfg_sh
+	settings=$(settings_json_body) || { json_fail '配置编码错误'; exit 1; }
+	load_update_conf
+	printf '{"success":true,"settings":%s,"items":' "$settings"
+	updates_items_json
+	printf ','
+	services_json_fields
+	printf '}\n'
 }
 
 # 清单路径与状态文件：kind=service|runtime，互不共享锁与状态。
@@ -1234,6 +1269,9 @@ getsettings)
 	;;
 getservices)
 	api_get_services
+	;;
+getfunc)
+	api_get_func
 	;;
 binlist)
 	api_get_binlist "$2"

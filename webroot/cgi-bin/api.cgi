@@ -306,7 +306,7 @@ webuistart|webuistop)
     # 开关走管理器，CGI 不代理。
     cgi_fail "403 Forbidden" "$(ui_msg 请在管理器内操作)"
     ;;
-svcstatus|svcusage|svcdetail|getsettings|getservices|binlist|binlistrefresh|binliststatus|bincheck|binremove|bindownload|bindlstatus|bindlstop|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop|cfgls|cfgread|cfgsave)
+svcstatus|svcusage|svcdetail|getsettings|getservices|getfunc|binlist|binlistrefresh|binliststatus|bincheck|binremove|bindownload|bindlstatus|bindlstop|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop|cfgls|cfgread|cfgsave)
     auth_check 1 || { cgi_fail "401 Unauthorized" "$(ui_msg 未登录)"; exit 0; }
     require_password_changed
     # 滑动过期：每次有效访问续满 TTL，锁屏回来不断登。
@@ -322,6 +322,10 @@ svcstatus|svcusage|svcdetail|getsettings|getservices|binlist|binlistrefresh|binl
         ;;
     getservices)
         OUT=$(api_get_services 2>/dev/null)
+        cgi_authed "$OUT"
+        ;;
+    getfunc)
+        OUT=$(api_get_func 2>/dev/null)
         cgi_authed "$OUT"
         ;;
     binlist)

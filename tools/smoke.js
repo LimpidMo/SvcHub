@@ -229,7 +229,7 @@ async function testPageAndStatus(ctx) {
     ok('status server_dir', !!(st && typeof st.server_dir === 'string'));
     ok('status service arrays', !!(st && Array.isArray(st.termux_services) && Array.isArray(st.binary_services)));
     ok('status root flags', !!(st && st.termux_services.every((x) => typeof x.root === 'boolean') && st.binary_services.every((x) => x.root === true)));
-    ok('status omits auto', !!(st && st.termux_services.concat(st.binary_services).every((x) => !('auto' in x) && !('cmd' in x))));
+    ok('status auto flags', !!(st && st.termux_services.concat(st.binary_services).every((x) => (x.auto === 'true' || x.auto === 'false') && !('cmd' in x))));
 
     // 资源占用：运行中服务按进程组聚合；MSYS pgrp 语义失真，兜底仅统计 leader 自身，数值可为 0
     const us = await execJson(ctx.bridgePort, 'svcusage');
@@ -326,6 +326,8 @@ async function testServicesConfig(ctx) {
     const svcs = await execJson(ctx.bridgePort, 'getservices');
     eq('termux rows roundtrip', termRows, svcs && svcs.termux_services);
     ok('getservices has both kinds', !!(svcs && typeof svcs.termux_services === 'string' && typeof svcs.binary_services === 'string'));
+    ok('getservices includes server_dir', !!(svcs && typeof svcs.server_dir === 'string' && svcs.server_dir.length > 0), JSON.stringify(svcs));
+    ok('getservices includes sleep_interval', !!(svcs && /^\d+$/.test(String(svcs.sleep_interval))), JSON.stringify(svcs));
     const svcFile = fs.readFileSync(path.join(ctx.sandbox, 'config', 'services.conf'), 'utf8');
     ok('services marker', svcFile.indexOf('# svc-v1.6.1') === 0);
     ok('pipe escaped in file', svcFile.indexOf('echo end \\x7c tee /dev/null') >= 0 && svcFile.indexOf('echo a \\x7c tr a b') >= 0);
@@ -423,6 +425,12 @@ async function testUpdates(ctx) {
     eq('update entry vercmd', 'version', gu && gu.items[0] && gu.items[0].vercmd);
     eq('update entry update_ver', 'v0.31.0', gu && gu.items[0] && gu.items[0].update_ver);
     eq('update entry has_update persisted', true, gu && gu.items[0] && gu.items[0].has_update);
+    const gsRef = await execJson(ctx.bridgePort, 'getsettings');
+    const gf = await execJson(ctx.bridgePort, 'getfunc');
+    ok('getfunc success shape', !!(gf && gf.success === true && gf.settings && Array.isArray(gf.items) && typeof gf.termux_services === 'string' && typeof gf.binary_services === 'string'), JSON.stringify(gf));
+    eq('getfunc settings equals getsettings', JSON.stringify(gsRef), JSON.stringify(gf && gf.settings));
+    eq('getfunc items equal getupdates', JSON.stringify(gu && gu.items), JSON.stringify(gf && gf.items));
+    ok('getfunc hides secrets', !!(gf && gf.settings && !('webui_password_hash' in gf.settings) && !('webui_token' in gf.settings) && !('webui_password_default' in gf.settings)));
     const upConf = fs.readFileSync(path.join(ctx.sandbox, 'config', 'update.conf'), 'utf8');
     ok('update.conf written', upConf.indexOf('usememos/memos') >= 0);
 
@@ -555,6 +563,10 @@ async function testExternalAuth(ctx) {
     ok('ext re-set default blocked', !!(parseJson(res.body) && parseJson(res.body).success === false), res.body);
     res = await request(ctx.ext + '/cgi-bin/api.cgi?a=getsettings', { headers: hdr2 });
     eq('ext getsettings after change', 200, res.status);
+    res = await request(ctx.ext + '/cgi-bin/api.cgi?a=getfunc', { headers: hdr2 });
+    eq('ext getfunc after change', 200, res.status);
+    const extGf = parseJson(res.body);
+    ok('ext getfunc payload', !!(extGf && extGf.success === true && extGf.settings && Array.isArray(extGf.items) && typeof extGf.termux_services === 'string' && typeof extGf.binary_services === 'string'), res.body);
     res = await request(ctx.ext + '/cgi-bin/api.cgi?a=savesettings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest', 'Cookie': 'SVC_SESS=' + sess2 },
