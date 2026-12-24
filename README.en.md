@@ -3,10 +3,10 @@
 <h1>SvcHub</h1>
   
   <p>
-    <b>Turn your phone into a small NAS. Run services on a bare kernel without containers. SvcHub starts them on boot, keeps them alive and updates them.</b>
+    <b>Turn your phone into a small NAS. Run services on a bare kernel without containers. SvcHub starts them on boot, keeps them alive，download them and updates them.</b>
   </p>
   <p>
-    <b>One module runs several services, so you do not need one module per service. If SvcHub is useful to you, give the repo a star.</b>
+    <b>One module runs several services, so you do not need one module per service.</b>
   </p>
 
   <p>
@@ -77,29 +77,14 @@
 Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https://limpidmo.github.io/SvcHub).
 
 - [Docs Home](https://limpidmo.github.io/SvcHub/en/) gives an overview and links to every page.
-
-**Guide**
-
 - [Introduction](https://limpidmo.github.io/SvcHub/en/guide/) explains the module's scope and core concepts.
-- [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) shows Termux and binary service configurations.
-- [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) and [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) cover usage notes and troubleshooting.
-
-**Features**
-
 - [Start/Stop Services](https://limpidmo.github.io/SvcHub/en/guide/features) covers scheduled, screen and Wi-Fi control, plus priority.
 - [Patrol Keep-alive](https://limpidmo.github.io/SvcHub/en/guide/keepalive) explains patrol intervals and service revival.
-
-**Service Configuration**
-
+- [Service Examples](https://limpidmo.github.io/SvcHub/en/guide/examples) shows Termux and binary service configurations.
 - [Termux Service](https://limpidmo.github.io/SvcHub/en/guide/termux) and [Binary Service](https://limpidmo.github.io/SvcHub/en/guide/binary) are the configuration references.
 - [Update Config](https://limpidmo.github.io/SvcHub/en/guide/update) holds binary update JSON configs.
-
-**Other**
-
+- [Notes](https://limpidmo.github.io/SvcHub/en/guide/notes) and [FAQ](https://limpidmo.github.io/SvcHub/en/guide/faq) cover usage notes and troubleshooting.
 - [Changelog](https://limpidmo.github.io/SvcHub/guide/changelog) lists release changes.
-
-**Development**
-
 - [Local Development](https://limpidmo.github.io/SvcHub/en/dev/) runs real scripts in a PC sandbox.
 - [Module Build](https://limpidmo.github.io/SvcHub/en/dev/build) covers packaging and validation.
 

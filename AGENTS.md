@@ -30,7 +30,7 @@ KernelSU / Magisk / APatch 通用模块：开机自启 + 保活两类服务（Te
 | `webroot/manifest.json` / `sw.js` / `img/` | PWA 清单（相对 `./` 任意端口可装）/ 占位 SW（仅安装资格，`svchub-shell-vN` 改版本触发重装，不缓存请求）/ 图标 |
 | `webroot/cgi-bin/api.cgi` | CGI 鉴权网关（同进程 source `action.sh` 透传）；`getsettings` 出站过滤哈希/Token，`webuistart|stop` 只 403 |
 | `config/setting.conf` | 23 键 `KEY=value`（多行值 `enc_js` 转义存单行，600 权限），见 [配置](#配置) |
-| `config/services.conf` | 服务项 6 段 `type|name|port|auto|cmd|end_cmd`，见 [配置](#配置) |
+|`config/services.conf`|服务项 8 段 `type|name|port|note|auto|cmd|end_cmd|cfg`，见 [配置](#配置) |
 | `config/update.conf` | 更新条目 10 段，见 [配置](#配置) |
 | `config/web.conf` | 外部访问 6 项（`WEBUI_LISTEN`/`WEBUI_PORT`/`SESS_TTL`/`TOKEN_DAYS`/`FAIL_MAX`/`FAIL_LOCK`），默认值唯一事实源 `lib/config.sh` 的 `*_DEF` |
 | `docs/` | VitePress 文档站，见 [文档站](#文档站vitepress--github-pages) |
@@ -43,7 +43,7 @@ KernelSU / Magisk / APatch 通用模块：开机自启 + 保活两类服务（Te
 - **schema 唯一定义在 `lib/config.sh` 的 `SETTING_KEYS`（23 键）**，键语义看代码内注释与该文件；新增键须同步 `setting_var_load` + `setting_var_set` + `action.sh cfg_apply_one` 校验 + 前端字段。23 键：`sleep_interval`（10~86400 默认 60）、`server_dir`（默认 `/data/media/0/Server`）、`boot_commands`、`language`（zh/en）、`wifi_service_enabled`/`wifi_service_names`（连接组）/`wifi_service_names_off`（断开组）/`wifi_ssids`（空=连接即允许，非空=白名单匹配才允许）、`schedule_enabled`/`schedule_stop`/`schedule_start`、`screen_service_enabled`/`screen_service_names`（锁屏停）、`screen_resume_names`（亮屏恢复白名单）、`wake_lock_enabled`（写 `/sys/power/wake_lock`，内核无接口 savesettings 拒绝）、`patrol_enabled`、`termux_root_names`、`webui_enabled`/`webui_password_hash`/`webui_password_default`/`webui_token`、`update_proxy_prefix`（空=直连，仅 http(s)，存时末尾无 `/` 自动补）、`update_check_interval`（仅 0/3600/86400/604800）
 - 写入模型：原子替换（`.tmp` → `mv`，600 权限），写后清 `LOAD_CFG_DONE`；`load_cfg_sh` 同进程缓存（`load_settings`+`load_services`），高频只读走 `webui_status_fast`（sed 直读三键免全量 load）
 - `webui_*` 四键不走 `savesettings`（专用子命令）；`webui_password_default=1`（仍是默认密码）时外部通道业务接口 403 仅放行登录/改密，管理器 `webuistart` 拒开，改密即清零；空哈希首次生成随机盐 admin 哈希落盘
-- `services.conf`：文件 6 段 `type|name|port|auto|cmd|end_cmd`（先全部 termux，`# binary` 后全部 binary）；内存两类统一 5 段（去 type）。首行 `# svc-v1.4.0 ...` 为格式标记，`load_services` 按标记分档迁移（`# svc-v1.3.6`=旧 5 段补空 end_cmd；无标记=更旧 6 段丢 extra），写回自动升级——**按标记分档，不用段数判断**（end_cmd 可含 `|`，段数越界会误吞 auto 段）。非法行读时跳过记 supervisor.log，写时整单拒绝带行号
+- `services.conf`：文件 8 段 `type|name|port|note|auto|cmd|end_cmd|cfg`（先全部 termux，`# binary` 后全部 binary）；内存两类统一 7 段（去 type）。`auto` 为 `true`/`false`；`cmd`/`end_cmd` 字段内管道符存为 `\x7c`（`dec_js` 还原，段分隔仍为 `|`）。首行 `# svc-v1.6.1 ...；\x7c 代表管道符` 为格式标记，`load_services` 按标记分档迁移（`# svc-v1.5.4` 重排 end_cmd/cfg、auto 转布尔、末段裸 `|` 转 `\x7c`；`# svc-v1.5.3` note 移到 port 后；`# svc-v1.5.2` 补空 note；`# svc-v1.4.0` 补空 cfg/note；`# svc-v1.3.6` 及无标记逐级补空），写回自动升级——**按标记分档，不用段数判断**。非法行读时跳过记 supervisor.log，写时整单拒绝带行号
 - `update.conf`：10 段 `name|repo|asset|target|mode|svc|ins_ver|vercmd|update_ver|auto`；`mode`=unzip（解包并入目标二进制所在目录，只覆盖归档内文件；旧 `file`/`dir` 读时自动迁移为 unzip）/raw（不解包）；`vercmd` 是**版本查询参数**（实际执行 `<目标路径> <参数>`），含 `|` 拒绝；`auto`=1 时检查发现新版本自动更新。非法行读跳过、写整单拒绝带行号；升级时 `customize.sh` 保留
 - `web.conf` 由 `load_web_conf` 白名单解析 + 范围钳制（非法回 `*_DEF` 默认，改后开关重开生效）
 - 名单类键（`wifi_*`/`screen_*`）换行分隔，`validate_name_list` 校验；改名/删服务须同步清名单免留孤儿
@@ -65,7 +65,7 @@ KernelSU / Magisk / APatch 通用模块：开机自启 + 保活两类服务（Te
 
 ## 执行流
 
-1. **保活巡检**：`supervisor.sh` 三阶段等待（boot_completed → ce_available → su_ready，最多 300s 超时仍继续）→ 每轮批量 `detect_running` 启动 `auto=start` 且未被 `starts_blocked_reason` 阻断的服务 → `sleep_slice` 把间隔拆 ≤60s 分片（亮屏启停开启且等待态压 10s）。分片内边沿顺序与优先级：`disable` > 定时窗（全停含白名单）> 熄屏（停非白名单）> 巡检 > Wi-Fi（停无条件、启动受 SSID 门控）。停止路径收敛 `stop_svc`，确认死后执行收尾命令（`run_end_cmd`，与启动 cmd 同模型整段一次 `su -c`，记 `log/stop.log`）
+1. **保活巡检**：`supervisor.sh` 三阶段等待（boot_completed → ce_available → su_ready，最多 300s 超时仍继续）→ 每轮批量 `detect_running` 启动 `auto=true` 且未被 `starts_blocked_reason` 阻断的服务 → `sleep_slice` 把间隔拆 ≤60s 分片（亮屏启停开启且等待态压 10s）。分片内边沿顺序与优先级：`disable` > 定时窗（全停含白名单）> 熄屏（停非白名单）> 巡检 > Wi-Fi（停无条件、启动受 SSID 门控）。停止路径收敛 `stop_svc`，确认死后执行收尾命令（`run_end_cmd`，与启动 cmd 同模型整段一次 `su -c`，记 `log/stop.log`）
 2. **巡检关闭**（`patrol_enabled=0`）只停周期拉起：开机首轮仍放行（`PATROL_BOOT`），出停止窗/亮屏解锁经 `PATROL_RESUME`（sched/screen）放行一次，Wi-Fi 边沿启停照常；httpd 保活/日志轮转/边沿检测不受影响
 3. **管理器通道**：`index.html` → `ksuApi.exec("sh $MODDIR/action.sh <subcmd>")` → 白名单分发。注意实机 `ksu.exec` 是同步调用且只保留 stdout 最后一行：action 返回给管理器的结构化数据必须单行，前端先渲染弹窗/加载态再调用。前端：`init` 双预加载，失败各整体重试一次（并发复用同一 promise）；全量保存先 `savesettings` 后 `saveservices`，开关/服务增删走单键；服务弹窗 `modal-svc` 复用，四个名单选择弹窗 `openWifiModal` 复用（互斥组已选置灰）
 4. **外部通道**：`api.cgi` 鉴权三轨（Cookie `SVC_SESS` 按 SESS_TTL / Bearer Token 按 TOKEN_DAYS / 业务接口 `?token=`）→ 透传 `action.sh`。会话复用续期不新建；Token 本身永不过期，仅 regen（换 Token 并清 Token 会话）/重装失效；改密只清密码会话；连续错 `FAIL_MAX` 次锁 `FAIL_LOCK` 秒；前端 `httpToken` 内存变量靠 Cookie + `whoami` 静默恢复
@@ -137,9 +137,10 @@ node tools/mock-server.js reset    # 恢复出厂：删沙盒 config/run/log 重
 | 主题 | 规则（现象 → 规避） |
 |---|---|
 | LF | `.gitattributes` 强制 `*.sh`/`module.prop`/`*.conf`/`*.cgi`/`*.html`/`*.json` 为 LF——CRLF 破坏 Android shebang |
-| POSIX sh | 全脚本兼容 `/system/bin/sh`；函数不定义在 `case` 分支中间（`sh -n` 报错）；字段切分统一 `IFS='|' read -r ... <<EOF`，**禁用 `${var%%\|*}` 裸竖线模式**（设备 shell 返回空）；`action.sh` 不 eval、不用 `pkill -f` |
+| POSIX sh | 全脚本兼容 `/system/bin/sh`；函数不定义在 `case` 分支中间（`sh -n` 报错）；字段切分统一 `IFS='|' read -r ... <<EOF`，**禁用 `${var%%\|*}` / `${var#*\|}` 等裸竖线参数展开**（PC shell 正常、设备 shell 会失效导致字段错位，`check.sh` 已静态拦截）；`action.sh` 不 eval、不用 `pkill -f` |
+| 服务详情 | 状态页展开走 `svcdetail` 按需取 `cmd`/`end_cmd`/`note`；`find_service_row` 返回 `type|7段`，必须先用 `IFS='|' read -r _kind row` 去 type 再切字段，禁止 `${info#*\|}` |
 | 进程管理 | 运行判定唯一走 pid 文件（`pidfile_alive` 布尔判定须 `>/dev/null`），不按进程名匹配；`stop_svc` 先 SIGTERM 等 2s 再 SIGKILL 发进程组；httpd 端口检查精确比对 `/proc/net/tcp` 第 2 列（子串 grep 会 555 误命中 5555） |
-| 服务名 | `valid_name` 仅 `[A-Za-z0-9._-]` 非空；前端另禁纯数字与系统保留名 |
+| 服务名 | `valid_name` 仅 `[A-Za-z0-9._-]` 非空；前端另禁系统保留名（纯数字已放开） |
 | Termux 身份 | su 探测 `command -v su` → `/system/bin/su`；`launch_svc` 按 `termux_root_names` 决定 root 或注入 `TERMUX_ENV` 以 termux 用户跑（PATH 末段**不带反斜杠**，带 `\` 变字面死串命令全 127；`SVCHUB_MOCK=1` 用精简版去掉真机专用三条变量） |
 | 配置写入 | `read_kv_b64` 收 `key=BASE64`，白名单+校验（`validate_name_list`/`validate_rows` 唯一实现）→ 覆盖内存全局 → `write_*` → 回读探活；`saveservices` 键为 `termux_services\|binary_services` |
 | 日志轮转 | `rotate_log` 截半段 `cat tmp > log` 保 inode；统一阈值 1MB（`LOG_MAX_BYTES`） |
@@ -153,7 +154,7 @@ node tools/mock-server.js reset    # 恢复出厂：删沙盒 config/run/log 重
 | 共享助手 | 跨脚本逻辑收敛 `lib/`：`sup_log`/`run_lines`/`compute_runset`/`starts_blocked_reason`（启动禁令唯一门控）/`refresh_screen_gate`（fail-open）/`stop_all`；新增重复逻辑先进 lib 再调用 |
 | 二进制更新 | 探测走 `api.github.com` API（`github.com/.../releases/latest` 代理 302 返 403）；未认证配额 60 次/时/IP；归档按 magic bytes 识别不靠扩展名；替换必须同目录写 `.svchub_new` 再 `mv`（`/data/media/0/Server` 是 FUSE，跨目录 mv 不原子）；设备下载靠 busybox wget（toybox 不支持 HTTPS），curl 存在则优先但 4xx/5xx 不重试；**周期只探测不替换**（上游坏 release 是常态）；`cmd_check` 的 `check_entry` 把资产列表写 `run/update_tmp/latest.assets`，自动更新直接复用；本地版本靠「目标路径+查询参数」实测，字段只填参数 |
 | 管理器 exec 输出 | **实机 `ksu.exec` 只保留 stdout 最后一行（libsu fastCmd）**：多行 JSON 前端只剩 `]`，`JSON.parse` 失败并显示“获取资源列表失败”，但外部 5555 CGI 正常；遇到“管理器不行、外部可以”先查这里。`action.sh` 返回结构化数据必须压成单行（`binlist` 用 `tr -d '\n\r'`），错误细节写 `log/bindl.log` 或返回单行 JSON，不依赖 stderr；同步调用会卡住首屏，先渲染弹窗/加载态再调用 |
-| 资源清单 | `source.json` / `runtime.json` 在线优先：配置 `update_proxy_prefix` 时先代理、失败回退原始 GitHub 链接；超时代理 5 秒、直连 10 秒。在线成功才写 `run/cache/{source,runtime}.json`，失败回退缓存并在 `log/bindl.log` 记原因；缓存用 `cmp -s` 比较内容，相同不重写、不同才临时文件 `mv` 原子替换（**不要按 mtime/hash 判断**）；缓存上限 256KB 且首行首字符必须 `[`，防代理返回 200 HTML/截断页；开机与重装清理缓存，首次运行重新联网 |
+| 资源清单 | `source.json` / `runtime.json` 采用缓存优先 + 后台刷新：`binlist` 只读 `run/cache/{source,runtime}.json`；`binlistrefresh` 立即返回并拉起 `action.sh binlistjob`，同类型单任务；`binliststatus` 只读状态文件，前端仅在任务运行期间轮询，关闭弹窗停止轮询但后台继续。后台拉取仍代理优先（5 秒）回退直连（10 秒），在线成功用 `cmp -s` 比较内容，相同不重写、不同才临时文件 `mv` 原子替换（**不要按 mtime/hash 判断**）；失败回退旧缓存并记 `log/bindl.log`；缓存上限 256KB 且首行首字符必须 `[`；开机清理 `run/cache` |
 | 运行环境 | `runtime.json` 条目走 `bindl.sh download-runtime`；落 `SERVER_DIR/runtime/<name>`，声明的 `bins` 在 `SERVER_DIR/bin` 生成包装脚本并仅对这些文件 `chmod +x`（服务下载仍不自动 chmod）；`launch_svc` 与 `run_end_cmd` 仅二进制服务将 `SERVER_DIR/bin` 注入 PATH，Termux 服务不注入；GitHub 探测资产允许 `digest: null`（输出 `name||size`，跳过校验） |
 | 下载与解包 | busybox `wget` 无内置超时参数，必须用系统或 busybox `timeout` 包装，并清理 `http_proxy`/`https_proxy` 等环境变量；`tar` 验真看自身退出码且列表非空，**禁止把 `tar -tzf` 输出管道交给 `grep`**（管道只看 grep 退出码，裸 `.gz` 会误判成 tar 后解出 `payload`）；裸 gz 优先用 gzip 头内嵌 FNAME，兜底资产名去压缩后缀再兜底 `payload`；下载失败/暂停清 `run/bindl_tmp` |
 | 构建产物 | `*.zip`/`run/`/`log/`/`dist/`/`.mock-sandbox/` 已 gitignore，勿新增入库 |

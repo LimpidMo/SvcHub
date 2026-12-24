@@ -5,10 +5,10 @@
 <h1>SvcHub</h1>
   
   <p>
-    <b>把手机变成小 “NAS” ，无容器裸核运行服务，开机自启、保活、更新一站式搞定</b>
+    <b>把手机变成小 “NAS” ，无容器裸核运行服务，开机自启、保活、下载、更新一站式搞定</b>
   </p>
   <p>
-    <b>初衷就是为了聚合运行一些服务，省得一个服务装一个模块，统一管理服务。若你觉得好用，欢迎给仓库来个 Star ⭐~</b>
+    <b>初衷就是为了聚合运行一些服务，省得一个服务装一个模块，统一管理服务。</b>
   </p>
 
   <p>
@@ -80,28 +80,14 @@
 
 完整使用说明与开发文档见 [https://limpidmo.github.io/SvcHub](https://limpidmo.github.io/SvcHub)。
 
-**指南**
-
 - [简介](https://limpidmo.github.io/SvcHub/guide/) — 模块定位与基本概念
-- [服务配置示例](https://limpidmo.github.io/SvcHub/guide/examples) — Termux 服务与二进制服务配置范例
-- [注意事项](https://limpidmo.github.io/SvcHub/guide/notes) · [常见问题](https://limpidmo.github.io/SvcHub/guide/faq) — 使用须知与排错
-
-**功能介绍**
-
 - [启停功能](https://limpidmo.github.io/SvcHub/guide/features) — 定时 / 亮屏 / Wi-Fi 启停与优先级
 - [巡检保活](https://limpidmo.github.io/SvcHub/guide/keepalive) — 巡检间隔与服务保活机制
-
-**服务配置参考**
-
+- [服务配置示例](https://limpidmo.github.io/SvcHub/guide/examples) — Termux 服务与二进制服务配置范例
 - [Termux 服务](https://limpidmo.github.io/SvcHub/guide/termux) · [二进制服务](https://limpidmo.github.io/SvcHub/guide/binary) — 两类服务的配置参考
 - [更新配置](https://limpidmo.github.io/SvcHub/guide/update) — 二进制服务更新 JSON 配置
-
-**其他**
-
+- [注意事项](https://limpidmo.github.io/SvcHub/guide/notes) · [常见问题](https://limpidmo.github.io/SvcHub/guide/faq) — 使用须知与排错
 - [更新日志](https://limpidmo.github.io/SvcHub/guide/changelog) — 各版本变更记录
-
-**开发**
-
 - [本地开发联调](https://limpidmo.github.io/SvcHub/dev/) — 电脑沙盒运行真实脚本
 - [模块构建](https://limpidmo.github.io/SvcHub/dev/build) — 打包与校验流程
 
