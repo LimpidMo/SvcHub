@@ -109,7 +109,7 @@ settings_stream() {
 # 设置项写成 setting.conf（单行 KEY=转义值；原子替换，600 权限）。
 # 值经记录流交给单次 awk 转义，不再靠“下一键前缀”猜多行值边界。
 write_settings() {
-	local tmp="$SETTING_FILE.tmp" rc
+	local tmp="$SETTING_FILE.tmp.$$.$RANDOM" rc
 	mkdir -p "$CONFIG_DIR" 2>/dev/null
 	settings_sep "$SETTING_KEYS" || return 1
 	settings_stream "$SETTING_KEYS" "$SV_SEP" | awk -v sep="$SV_SEP" "$AWK_ESC"'function emit(k, v) { printf "%s=%s\n", k, esc(v) }'"$AWK_KV_STREAM" > "$tmp"

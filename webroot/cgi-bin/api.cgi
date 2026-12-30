@@ -195,6 +195,7 @@ login)
         exit 0
     fi
     cgi_check_body
+    webui_ensure_password_config || { cgi_fail "500 Internal Server Error" "$(ui_msg '配置写入失败')"; exit 0; }
     FORM_BODY=$(cat)
     PW=$(form_field password)
     TK=$(form_field token)

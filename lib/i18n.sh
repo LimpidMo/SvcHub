@@ -205,6 +205,8 @@ ui_msg() {
 	'高危命令已拦截（开机命令）：%s') printf 'Dangerous command blocked (boot commands): %s' "$1" ;;
 	'外部访问已开启') printf 'Web access enabled' ;;
 	'外部访问已关闭') printf 'Web access disabled' ;;
+	'改密落盘校验失败：新密码哈希不匹配（回读长度 %s）') printf 'Password save verification failed: hash mismatch (read length %s)' "$1" ;;
+	'改密落盘校验失败：默认密码标记未清零（实际值 %s）') printf 'Password save verification failed: default-password flag not cleared (actual %s)' "$1" ;;
 	# ---- Manager Action 状态摘要（action.sh 默认分支） ----
 	'SvcHub 状态摘要') printf 'SvcHub status summary' ;;
 	'保活间隔: %ss | Termux 服务: %s | 二进制服务: %s') printf 'Keep-alive interval: %ss | Termux services: %s | Binary services: %s' "$1" "$2" "$3" ;;

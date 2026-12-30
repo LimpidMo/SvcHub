@@ -58,6 +58,22 @@ webui_password_default_migrate() {
 	write_settings
 }
 
+# 登录前固定默认密码哈希与标志落盘，并从文件刷新本次登录校验用的哈希（不重读服务列表）
+webui_ensure_password_config() {
+	local saved_hash
+	load_cfg_sh
+	# load_settings 生成默认哈希时已置 WEBUI_PASSWORD_DEFAULT=1
+	if [ "$WEBUI_PASSWORD_HASH_NEED_SAVE" = "1" ]; then
+		write_settings || return 1
+	fi
+	webui_password_default_migrate || return 1
+	saved_hash=$(setting_file_get webui_password_hash)
+	[ -n "$saved_hash" ] || return 1
+	case "$(setting_file_get webui_password_default)" in 0|1) ;; *) return 1 ;; esac
+	WEBUI_PASSWORD_HASH=$saved_hash
+	return 0
+}
+
 # 生成 64 位随机 hex（会话 Token / 密码盐）。
 webui_gen_token() {
 	local t

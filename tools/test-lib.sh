@@ -439,6 +439,145 @@ prepare_legacy_config 'changed'
 webui_password_default_migrate
 check "migrate changed password flag" 0 "$(setting_file_get webui_password_default)"
 
+# ---------- 并发 write_settings 临时文件隔离：两个进程不得共用同一 .tmp ----------
+(
+	CONFIG_DIR="$TMP/race-cfg"
+	SETTING_FILE="$CONFIG_DIR/setting.conf"
+	mkdir -p "$CONFIG_DIR"
+	(
+		# 慢写者 A：读完输入后等 B 完整写完再落盘，复现共享 .tmp 被交叉写入
+		awk() {
+			cat > "$TMP/race_a.in"
+			: > "$TMP/race_a_ready"
+			i=0
+			while [ ! -f "$TMP/race_b_done" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i+1)); done
+			[ -f "$TMP/race_b_done" ] || : > "$TMP/race_timeout_a"
+			command awk "$@" < "$TMP/race_a.in"
+		}
+		SERVER_DIR=/A_only
+		WEBUI_PASSWORD_HASH='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa$11111111111111111111111111111111111111111111111111111111111111'
+		BOOT_COMMANDS='short_A'
+		write_settings
+	) &
+	race_ap=$!
+	i=0
+	while [ ! -f "$TMP/race_a_ready" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i+1)); done
+	[ -f "$TMP/race_a_ready" ] || : > "$TMP/race_timeout_b"
+	SERVER_DIR=/B_only
+	long_b=""
+	i=0
+	while [ "$i" -lt 120 ]; do long_b="${long_b}B"; i=$((i+1)); done
+	BOOT_COMMANDS=$long_b
+	WEBUI_PASSWORD_HASH='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb$22222222222222222222222222222222222222222222222222222222222222'
+	write_settings
+	: > "$TMP/race_b_done"
+	wait "$race_ap"
+	wc -l < "$SETTING_FILE" | tr -d ' ' > "$TMP/race_lines"
+	grep -c '^server_dir=' "$SETTING_FILE" > "$TMP/race_sd_cnt"
+	grep -c '^webui_password_hash=' "$SETTING_FILE" > "$TMP/race_hash_cnt"
+	grep -c '^update_check_interval=' "$SETTING_FILE" > "$TMP/race_last_cnt"
+	setting_file_get webui_password_hash > "$TMP/race_hash_val"
+	setting_file_get server_dir > "$TMP/race_sd_val"
+)
+race_to=0
+[ -f "$TMP/race_timeout_a" ] && race_to=$((race_to+1))
+[ -f "$TMP/race_timeout_b" ] && race_to=$((race_to+1))
+check "race writers synced without timeout" 0 "$race_to"
+check "race mock intercepted write input" yes "$([ -s "$TMP/race_a.in" ] && echo yes || echo no)"
+race_keys=$(printf '%s\n' $SETTING_KEYS | grep -c .)
+check "race write line count equals key count" "$race_keys" "$(cat "$TMP/race_lines")"
+check "race write single server_dir key" 1 "$(cat "$TMP/race_sd_cnt")"
+check "race write single hash key" 1 "$(cat "$TMP/race_hash_cnt")"
+check "race write single last key" 1 "$(cat "$TMP/race_last_cnt")"
+check "race write last writer hash intact" \
+	'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa$11111111111111111111111111111111111111111111111111111111111111' \
+	"$(cat "$TMP/race_hash_val")"
+check "race write last writer server_dir" "/A_only" "$(cat "$TMP/race_sd_val")"
+
+# ---------- 首次外部访问：status 只读、login 固定默认哈希、webuipasswd 实测落盘哈希 ----------
+CGI_DIR="$TMP/cgi-sandbox"
+mkdir -p "$CGI_DIR/lib" "$CGI_DIR/config" "$CGI_DIR/webroot/cgi-bin"
+cp "$ROOT/lib.sh" "$CGI_DIR/lib.sh"
+cp "$ROOT/action.sh" "$CGI_DIR/action.sh"
+cp -R "$ROOT/lib/." "$CGI_DIR/lib/"
+cp "$ROOT/webroot/cgi-bin/api.cgi" "$CGI_DIR/webroot/cgi-bin/api.cgi"
+printf '# svc-v1.6.1\n# binary\n' > "$CGI_DIR/config/services.conf"
+printf 'language=zh\nwebui_enabled=1\n' > "$CGI_DIR/config/setting.conf"
+
+runExtCgi() { # $1=路由 $2=POST体(空=GET) $3=Cookie $4=可选响应头输出文件 -> 响应体
+	body=${2:-}
+	method=GET
+	[ -n "$body" ] && method=POST
+	printf '%s' "$body" | env \
+		SCRIPT_FILENAME="$CGI_DIR/webroot/cgi-bin/api.cgi" \
+		QUERY_STRING="a=$1" REQUEST_METHOD="$method" \
+		CONTENT_LENGTH="${#body}" HTTP_COOKIE="${3:-}" HTTP_X_REQUESTED_WITH=XMLHttpRequest \
+		sh "$CGI_DIR/webroot/cgi-bin/api.cgi" > "$TMP/cgi_resp"
+	[ -z "${4:-}" ] || sed '/^$/q' "$TMP/cgi_resp" | tr -d '\r' > "$4"
+	sed '1,/^$/d' "$TMP/cgi_resp"
+}
+
+runExtCgi status >/dev/null
+check "fresh status read-only no hash write" 0 "$(grep -c '^webui_password_hash=' "$CGI_DIR/config/setting.conf")"
+login_res=$(runExtCgi login 'password=admin&token=' '' "$TMP/login.hdr")
+check "fresh default login ok" '{"success":true}' "$login_res"
+cgi_persisted_hash=$(sed -n 's/^webui_password_hash=//p' "$CGI_DIR/config/setting.conf" | head -n 1)
+check "login persisted default hash non-empty" yes "$([ -n "$cgi_persisted_hash" ] && echo yes || echo no)"
+check "login persisted default flag" 1 "$(sed -n 's/^webui_password_default=//p' "$CGI_DIR/config/setting.conf")"
+sess_ck=$(sed -n 's/^Set-Cookie: \([^;]*\).*/\1/p' "$TMP/login.hdr" | head -n 1)
+case "$sess_ck" in SVC_SESS=?*) sess_ck_ok=yes ;; *) sess_ck_ok=no ;; esac
+check "login response carries SVC_SESS cookie" yes "$sess_ck_ok"
+who_res=$(runExtCgi whoami '' "$sess_ck")
+check "fresh whoami must change" '{"success":true,"authed":true,"must_change_password":true}' "$who_res"
+pw_res=$(runExtCgi webuipasswd 'password=newpass123&old=admin' "$sess_ck")
+check "fresh webuipasswd ok" '{"success":true}' "$pw_res"
+cgi_new_hash=$(sed -n 's/^webui_password_hash=//p' "$CGI_DIR/config/setting.conf" | head -n 1)
+check "new password verifies saved hash" yes "$( (MODDIR=$CGI_DIR; . "$CGI_DIR/lib.sh"; webui_check_password newpass123 "$cgi_new_hash") && echo yes || echo no )"
+check "webuipasswd flag cleared on disk" 0 "$(sed -n 's/^webui_password_default=//p' "$CGI_DIR/config/setting.conf")"
+check "old session cleared after passwd" '{"success":false,"error":"未登录"}' "$(runExtCgi whoami '' "$sess_ck")"
+check "login with new password ok" '{"success":true}' "$(runExtCgi login 'password=newpass123&token=')"
+
+# ---------- 改密写后校验：同密码异盐不误报、外密码哈希/旧标志残留拒绝并记审计日志 ----------
+runPasswdWithStub() { # $1=磁盘覆盖场景(same_salt|other_hash|flag_stale)
+	(
+		MODDIR="$TMP/pw-unit-$1"
+		export MODDIR
+		mkdir -p "$MODDIR/config"
+		cp -R "$ROOT/lib" "$MODDIR/lib"
+		cp "$ROOT/lib.sh" "$MODDIR/lib.sh"
+		. "$MODDIR/lib.sh"
+		ACTION_SOURCED=1
+		. "$ROOT/action.sh"
+		load_cfg_sh
+		WEBUI_PASSWORD_HASH=$(printf 'admin' | webui_hash_password 0123456789abcdef0123456789abcdef)
+		WEBUI_PASSWORD_DEFAULT=1
+		# 测试桩：模拟本进程 write_settings 后磁盘被并发写入方覆盖，直接构造回读时磁盘状态
+		write_settings() {
+			case "$STUB_MODE" in
+			same_salt) printf 'webui_password_hash=%s\nwebui_password_default=0\n' "$(printf 'newpass123' | webui_hash_password fedcba9876543210fedcba9876543210)" > "$SETTING_FILE" ;;
+			other_hash) printf 'webui_password_hash=%s\nwebui_password_default=0\n' "$(printf 'otherpass999' | webui_hash_password 0123456789abcdef0123456789abcdef)" > "$SETTING_FILE" ;;
+			flag_stale) printf 'webui_password_hash=%s\nwebui_password_default=1\n' "$WEBUI_PASSWORD_HASH" > "$SETTING_FILE" ;;
+			esac
+			return 0
+		}
+		STUB_MODE=$1
+		printf 'password=%s\nold=%s\n' "$(printf 'newpass123' | base64)" "$(printf 'admin' | base64)" | api_webui_set_password
+	) > "$TMP/pw_unit_out" 2>/dev/null
+	echo $? > "$TMP/pw_unit_rc"
+}
+
+runPasswdWithStub same_salt
+check "same password different salt on disk accepted" '{"success":true}' "$(cat "$TMP/pw_unit_out")"
+check "same password different salt exit code" 0 "$(cat "$TMP/pw_unit_rc")"
+
+runPasswdWithStub other_hash
+check "foreign hash on disk rejected" '{"success":false,"error":"配置写入校验不一致"}' "$(cat "$TMP/pw_unit_out")"
+check "foreign hash failure audit logged" 1 "$(grep -c '改密落盘校验失败：新密码哈希不匹配' "$TMP/pw-unit-other_hash/log/webui.log")"
+
+runPasswdWithStub flag_stale
+check "stale default flag on disk rejected" '{"success":false,"error":"配置写入校验不一致"}' "$(cat "$TMP/pw_unit_out")"
+check "stale flag failure audit logged" 1 "$(grep -c '改密落盘校验失败：默认密码标记未清零' "$TMP/pw-unit-flag_stale/log/webui.log")"
+
 # ---------- 配置文件路径校验 ----------
 check_true "cfg path ok" valid_cfg_path 'conf/app.ini'
 check_true "cfg path hidden dir" valid_cfg_path '.config/app.toml'

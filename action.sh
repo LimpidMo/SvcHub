@@ -957,7 +957,7 @@ api_webui_disable() {
 
 # 设置密码：stdin 读 password/old（BASE64），已有哈希须验旧密码。
 api_webui_set_password() {
-	local line key b64 password="" old="" salt
+	local line key b64 password="" old="" salt saved_hash saved_flag
 	load_cfg_sh
 	# 末行无尾随换行仍要处理（fetch body 无尾随换行，read 会返回非零）。
 	while IFS= read -r line || [ -n "$line" ]; do
@@ -987,7 +987,11 @@ api_webui_set_password() {
 	[ -n "$WEBUI_TOKEN" ] || WEBUI_TOKEN=$(webui_gen_token) || { json_fail 'Token 生成失败'; exit 1; }
 	WEBUI_PASSWORD_DEFAULT=0
 	write_settings || { json_fail '配置写入失败'; exit 1; }
-	[ "$(setting_file_get webui_password_hash)" = "$WEBUI_PASSWORD_HASH" ] || { json_fail '配置写入校验不一致'; exit 1; }
+	# 落盘结果必须能用新密码验过，且默认密码标记已清零
+	saved_hash=$(setting_file_get webui_password_hash)
+	{ [ -n "$saved_hash" ] && webui_check_password "$password" "$saved_hash"; } || { webui_log "$(ui_msg '改密落盘校验失败：新密码哈希不匹配（回读长度 %s）' "${#saved_hash}")"; json_fail '配置写入校验不一致'; exit 1; }
+	saved_flag=$(setting_file_get webui_password_default)
+	[ "$saved_flag" = "0" ] || { webui_log "$(ui_msg '改密落盘校验失败：默认密码标记未清零（实际值 %s）' "$saved_flag")"; json_fail '配置写入校验不一致'; exit 1; }
 	# 改密清全部会话，强制重登。
 	rm -f "$WEBUI_SESS_DIR"/sess_* 2>/dev/null
 	json_ok
