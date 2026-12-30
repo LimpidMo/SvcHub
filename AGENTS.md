@@ -90,7 +90,7 @@ node tools/smoke.js    # 端到端冒烟（需 Git Bash，1~2 分钟）：临时
 | `supervisor.sh`/`service.sh` 逻辑 | smoke 前须 `stop` 再起（reflash 不覆盖这两个） |
 | 拿不准 | 跑——比判断便宜 |
 
-打包（`tools/pack.py`，零依赖）：清单唯一事实源 `REQUIRED_FILES`（新增模块文件必须同步）；`config/web.conf` 列在 `OPTIONAL_LOCAL_FILES`（不入库防泄密，缺失回退内置默认）；`.sh`/`.cgi` 手写 `ZipInfo.external_attr` 写 755（Windows zipfile 不带 POSIX 位）；版本读 `module.prop`，产物 `dist/SvcHub_v<version>.zip`（同名递增 `_1`），覆盖写 `dist/SHA256.txt`。
+打包（`tools/pack.py`，零依赖）：清单唯一事实源 `REQUIRED_FILES`（新增模块文件必须同步）；`config/web.conf` 不入包（不在 `REQUIRED_FILES`，本地手改文件防泄密，缺失/非法项回 `lib/config.sh` 的 `*_DEF` 默认值）；`.sh`/`.cgi` 手写 `ZipInfo.external_attr` 写 755（Windows zipfile 不带 POSIX 位）；版本读 `module.prop`，产物 `dist/SvcHub_v<version>.zip`（同名递增 `_1`），覆盖写 `dist/SHA256.txt`。
 
 ## 文档站（VitePress + GitHub Pages）
 
@@ -144,7 +144,7 @@ node tools/mock-server.js reset    # 恢复出厂：删沙盒 config/run/log 重
 | Termux 身份 | su 探测 `command -v su` → `/system/bin/su`；`launch_svc` 按 `termux_root_names` 决定 root 或注入 `TERMUX_ENV` 以 termux 用户跑（PATH 末段**不带反斜杠**，带 `\` 变字面死串命令全 127；`SVCHUB_MOCK=1` 用精简版去掉真机专用三条变量） |
 | 配置写入 | `read_kv_b64` 收 `key=BASE64`，白名单+校验（`validate_name_list`/`validate_rows` 唯一实现）→ 覆盖内存全局 → `write_*` → 回读探活；`saveservices` 键为 `termux_services\|binary_services` |
 | 日志轮转 | `rotate_log` 截半段 `cat tmp > log` 保 inode；统一阈值 1MB（`LOG_MAX_BYTES`） |
-| busybox httpd/CGI | httpd 下 `$0` 只有 basename（MODDIR 经 `SCRIPT_FILENAME` 解析）；CGI 头体间必须空行（LF）否则 body 被吞；`httpd -h` 须绝对路径；exec 位三处同步（pack.py/customize.sh/httpd.sh 自检）；`read` 无尾随换行返回非零但变量有效（`|| [ -n "$line" ]` 兜底）；Win busybox `head` 无 `-c`（读 body 用 `cat`）；POST 上限 64KB，413 须主 shell `exit`（`$(...)` 拦不住） |
+|busybox httpd/CGI|httpd 下 `$0` 只有 basename（MODDIR 经 `SCRIPT_FILENAME` 解析）；CGI 头体间必须空行（LF）否则 body 被吞；`httpd -h` 须绝对路径；exec 位三处同步（pack.py/customize.sh/httpd.sh 自检）；`read` 无尾随换行返回非零但变量有效（`||[ -n "$line" ]` 兜底）；Win busybox `head` 无 `-c`（读 body 用 `cat`）；POST 上限 64KB，413 须主 shell `exit`（`$(...)` 拦不住）；`httpd.sh` 的 `start`/`stop` 全程持 `run/httpd.lock` 互斥并在锁内 `load_web_conf`，supervisor 保活只调 `httpd.sh start` 不在锁外 `kill_by_name httpd`/`rm httpd.pid`；`webuiconfsave`（仅管理器，CGI 403）改监听/端口时先 stop 成功再写 `web.conf` 再 start（防保活按新端口误拉），回滚靠 `run/web.conf.bak.*` 快照而非逐键变量|
 | 外部访问安全 | 三重防 CSRF（SameSite=Lax + `X-Requested-With` 头 + Origin 同源；Bearer/`?token=` 不校验）；`cgi_status` 统一带 nosniff/no-store/no-referrer；`webui.log` 全审计（`log_flat` 压行防伪造）；高危命令只拦交互入口（`dangerous_line`），服务 cmd 永不拦 |
 | 前端渲染 | 开关先即时渲染保存走后台（失败回滚），忙标志防连点；`localStorage` 只存 `STATUS_BOOT_KEY`（boot_id 失配清缓存）；DOM 渲染一律 `escapeHtml`/`textContent`（CSP `unsafe-inline` 兜不住漏转义）；成对逻辑统一 `parseRows`/`saveService`/`openModal`（type 参数化） |
 | 前端 i18n | 静态文本 `data-i18n`，属性 `data-i18n-attr`，动态走 `t('键名', {n:...})`；`TEXTS` 两侧键必须一一对应（漏一边回落中文）；`zh` 值逐字等于改动前中文串（`applyLang('zh')` 恒等=中文零回归判据）；切语言 `applyLang`→`renderAll()` 只重渲染不发请求 |

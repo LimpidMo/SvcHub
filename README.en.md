@@ -70,7 +70,7 @@
 5. Add services, edit configuration and start them.
 
 > [!NOTE]
-> Magisk has no manager WebUI entry. A first install enables external access by default. Open `http://127.0.0.1:5555` in a browser, use the default password `admin` and change it on first login. KernelSU and APatch disable external access by default. Enable it in the manager after changing the password.
+> Magisk has no manager WebUI entry. A first install enables external access by default. Open `http://127.0.0.1:8888` in a browser, use the default password `admin` and change it on first login. 
 
 ## Documentation
 
