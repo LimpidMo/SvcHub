@@ -13,23 +13,29 @@ count_rows() {
 	printf '%s\n' "$1" | grep -c '^[^|]\{1,\}|' 2>/dev/null || true
 }
 
-# stdin 读一行 key=BASE64 并解码：成功设 KV_KEY/KV_VAL 返回 0，EOF 返回 1，空行 KV_KEY 置空；
-# webui_* 键走专用子命令，编码/解码/超限错误直接输出 JSON 并 exit 1。
-read_kv_b64() {
+# stdin 读一行 key=BASE64 并解码（纯解码不拦键名）：成功设 KV_KEY/KV_VAL 返回 0，EOF 返回 1，空行 KV_KEY 置空；
+# 编码/解码/超限错误直接输出 JSON 并 exit 1。
+read_kv_b64_raw() {
 	local line key b64
 	IFS= read -r line || [ -n "$line" ] || return 1
 	if [ -z "$line" ]; then KV_KEY=""; return 0; fi
 	key=${line%%=*}
 	b64=${line#*=}
-	case "$key" in
-	webui_*) json_fail '外部访问配置请用专用接口修改'; exit 1 ;;
-	esac
 	case "$b64" in
 	*[!A-Za-z0-9+/=]*) json_fail '配置编码错误'; exit 1 ;;
 	esac
 	KV_VAL=$(printf '%s' "$b64" | base64 -d 2>/dev/null) || { json_fail '配置解码失败'; exit 1; }
 	[ "${#KV_VAL}" -le "$CONFIG_VALUE_MAX" ] || { json_fail '配置内容过大'; exit 1; }
 	KV_KEY=$key
+	return 0
+}
+
+# 设置项读取：在纯解码上拒绝 webui_* 键（须走专用子命令）。
+read_kv_b64() {
+	read_kv_b64_raw || return 1
+	case "$KV_KEY" in
+	webui_*) json_fail '外部访问配置请用专用接口修改'; exit 1 ;;
+	esac
 	return 0
 }
 
@@ -1023,8 +1029,155 @@ api_webui_status() {
 $(webui_status_fast)
 EOF
 	[ "$mustchange" = 1 ] && mc=true || mc=false
-	printf '{"success":true,"enabled":"%s","running":"%s","has_password":%s,"must_change_password":%s,"listen":"%s","port":%s}\n' \
-		"$enabled" "$running" "$haspw" "$mc" "$WEBUI_LISTEN" "$WEBUI_PORT"
+	printf '{"success":true,"enabled":"%s","running":"%s","has_password":%s,"must_change_password":%s,"listen":"%s","port":%s,"sess_ttl":%s,"token_days":%s,"fail_max":%s,"fail_lock":%s}\n' \
+		"$enabled" "$running" "$haspw" "$mc" "$WEBUI_LISTEN" "$WEBUI_PORT" "$SESS_TTL" "$TOKEN_DAYS" "$FAIL_MAX" "$FAIL_LOCK"
+}
+
+# 外部访问参数整数范围校验：$1=值 $2=下限 $3=上限（拒绝前导零防八进制与 JSON 非法，先限位数防比较溢出）。
+webui_conf_num_ok() {
+	case "$1" in ''|0?*|*[!0-9]*) return 1 ;; esac
+	[ "${#1}" -le 7 ] && [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]
+}
+
+# 恢复 web.conf 原快照并视情况拉回旧 httpd：$1=快照路径 $2=原文件存在(1/0) $3=拉起旧实例(1/0)；全部成功返回 0。
+webui_conf_restore_prev() {
+	local snap=$1 had_old=$2 restart_old=$3 ok=1
+	if [ "$had_old" = "1" ]; then
+		mv -f "$snap" "$WEB_CONF" 2>/dev/null || ok=0
+	else
+		rm -f "$WEB_CONF" 2>/dev/null || ok=0
+		rm -f "$snap"
+	fi
+	load_web_conf
+	if [ "$restart_old" = "1" ]; then
+		sh "$MODDIR/httpd.sh" stop >/dev/null 2>&1
+		sh "$MODDIR/httpd.sh" start >/dev/null 2>&1 || ok=0
+	fi
+	[ "$ok" = "1" ]
+}
+
+# 是否为可绑定的局域网 IPv4（排除空、回环、0.0.0.0 及前导零非法段）。
+valid_lan_ipv4() {
+	case "$1" in ''|127.*|0.0.0.0) return 1 ;; esac
+	valid_webui_listen "$1"
+}
+
+# 从 stdin 逐行读候选地址，输出第一个合法局域网 IPv4；无则返回 1。
+first_valid_lan_ipv4() {
+	local cand
+	while IFS= read -r cand || [ -n "$cand" ]; do
+		if valid_lan_ipv4 "$cand"; then
+			printf '%s\n' "$cand"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# 探测本机局域网 IPv4 供外部访问监听地址下拉选择（只读，不修改配置）：按优先级依次回退。
+api_webui_local_ip() {
+	local ip=""
+	if command -v ip >/dev/null 2>&1; then
+		ip=$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}' | first_valid_lan_ipv4)
+		[ -n "$ip" ] || ip=$(ip -4 addr show scope global 2>/dev/null | awk '$1=="inet"{sub(/\/.*/,"",$2); print $2}' | first_valid_lan_ipv4)
+	fi
+	# PC 沙盒兜底：优先带默认网关的出口网卡（跳过 Host-Only 虚拟网卡），再退 ipconfig 列表
+	if [ -z "$ip" ] && command -v ipconfig >/dev/null 2>&1; then
+		if command -v powershell.exe >/dev/null 2>&1; then
+			ip=$(powershell.exe -NoProfile -Command 'foreach($ni in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()){ $p=$ni.GetIPProperties(); if($p.GatewayAddresses.Count -gt 0){ foreach($ua in $p.UnicastAddresses){ if($ua.Address.AddressFamily -eq "InterNetwork" -and !$ua.Address.ToString().StartsWith("127.")){ $ua.Address.ToString(); break } } break } }' 2>/dev/null | tr -d '\r' | first_valid_lan_ipv4)
+		fi
+		[ -n "$ip" ] || ip=$(ipconfig 2>/dev/null | tr -d '\r' | sed -n 's/.*IPv4[^0-9]*\([0-9][0-9]*\(\.[0-9][0-9]*\)\{3\}\).*/\1/p' | first_valid_lan_ipv4)
+	fi
+	if [ -n "$ip" ]; then
+		printf '{"success":true,"ip":"%s"}\n' "$ip"
+	else
+		json_fail '未获取到本机网卡 IP'
+	fi
+	return 0
+}
+
+# 保存 web.conf 六项（stdin 读 KEY=BASE64，未传键沿用现值）。
+# 校验失败不写盘；开关开启且无 disable 标记时改监听/端口先停旧实例再写盘重开，失败回滚旧快照并拉起旧实例。
+api_webui_conf_save() {
+	local provided="" prev_listen prev_port want_port need_restart=false had_old=1
+	local restarted=false rc=0 restart_flag=0 err_text=""
+	local snap="$RUNDIR/web.conf.bak.$$"
+	load_cfg_sh
+	load_web_conf
+	prev_listen=$WEBUI_LISTEN; prev_port=$WEBUI_PORT
+	while read_kv_b64_raw; do
+		[ -n "$KV_KEY" ] || continue
+		case "$KV_KEY" in
+		WEBUI_LISTEN) WEBUI_LISTEN=$KV_VAL ;;
+		WEBUI_PORT) WEBUI_PORT=$KV_VAL ;;
+		SESS_TTL) SESS_TTL=$KV_VAL ;;
+		TOKEN_DAYS) TOKEN_DAYS=$KV_VAL ;;
+		FAIL_MAX) FAIL_MAX=$KV_VAL ;;
+		FAIL_LOCK) FAIL_LOCK=$KV_VAL ;;
+		*) json_fail '未知配置键'; exit 1 ;;
+		esac
+		provided="$provided $KV_KEY"
+	done
+	[ -n "$provided" ] || { json_fail '配置内容为空'; exit 1; }
+	valid_webui_listen "$WEBUI_LISTEN" || { json_fail '监听地址须为合法 IPv4（如 127.0.0.1 或 0.0.0.0）'; exit 1; }
+	webui_conf_num_ok "$WEBUI_PORT" 1 65535 || { json_fail '端口须在 1~65535 之间'; exit 1; }
+	webui_conf_num_ok "$SESS_TTL" 3600 "$SESS_TTL_MAX_DEF" || { json_fail '会话有效期须在 1~168 小时范围内'; exit 1; }
+	webui_conf_num_ok "$TOKEN_DAYS" 1 365 || { json_fail 'Token 有效期须在 1~365 天之间'; exit 1; }
+	webui_conf_num_ok "$FAIL_MAX" 1 100 || { json_fail '失败锁定次数须在 1~100 之间'; exit 1; }
+	webui_conf_num_ok "$FAIL_LOCK" 10 86400 || { json_fail '锁定时长须在 10~86400 秒之间'; exit 1; }
+
+	if [ "$WEBUI_ENABLED" = "1" ] && [ ! -f "$DISABLE_FILE" ] && \
+	   { [ "$prev_listen" != "$WEBUI_LISTEN" ] || [ "$prev_port" != "$WEBUI_PORT" ]; }; then
+		need_restart=true
+		# 先停旧实例再写新端口，杜绝 supervisor 在新旧交替窗口按新端口误拉起；停不掉则不动盘
+		sh "$MODDIR/httpd.sh" stop >/dev/null 2>&1 || { json_fail '停止外部访问失败，未修改配置'; exit 1; }
+	fi
+	[ "$need_restart" = "true" ] && restart_flag=1
+
+	[ -f "$WEB_CONF" ] || had_old=0
+	if [ "$had_old" = "1" ] && ! cp -p "$WEB_CONF" "$snap" 2>/dev/null; then
+		if [ "$need_restart" = "true" ]; then sh "$MODDIR/httpd.sh" start >/dev/null 2>&1; fi
+		json_fail '配置写入失败'
+		exit 1
+	fi
+
+	if ! write_web_conf; then
+		if webui_conf_restore_prev "$snap" "$had_old" "$restart_flag"; then
+			webui_log "$(ui_msg '配置写入失败')"
+			printf '{"success":false,"error":"%s","rolled_back":true}\n' "$(ui_msg '配置写入失败' | enc_js)"
+		else
+			webui_log "$(ui_msg '配置写入失败')"
+			printf '{"success":false,"error":"%s","rolled_back":false}\n' "$(ui_msg '恢复原有配置失败，请查看 webui 日志' | enc_js)"
+		fi
+		exit 1
+	fi
+
+	if [ "$need_restart" = "true" ]; then
+		sh "$MODDIR/httpd.sh" start >/dev/null 2>&1 || rc=$?
+		if [ "$rc" -ne 0 ]; then
+			want_port=$WEBUI_PORT
+			if webui_conf_restore_prev "$snap" "$had_old" 1; then
+				webui_log "$(ui_msg '外部访问参数已回滚：新配置启动失败（code=%s）' "$rc")"
+				case "$rc" in
+				3) err_text=$(ui_msg '端口 %s 被占用，已恢复原配置' "$want_port") ;;
+				2) err_text=$(ui_msg '未找到可用 busybox（含 httpd）') ;;
+				5) err_text=$(ui_msg 'api.cgi 无可执行权限，请重装模块') ;;
+				*) err_text=$(ui_msg 'httpd 启动失败，已恢复原配置') ;;
+				esac
+				printf '{"success":false,"error":"%s","rolled_back":true}\n' "$(printf '%s' "$err_text" | enc_js)"
+			else
+				webui_log "$(ui_msg '外部访问参数回滚失败：新配置启动失败（code=%s），原配置恢复失败' "$rc")"
+				printf '{"success":false,"error":"%s","rolled_back":false}\n' "$(ui_msg '恢复原有配置失败，请查看 webui 日志' | enc_js)"
+			fi
+			exit 1
+		fi
+		restarted=true
+		webui_log "$(ui_msg '外部访问监听已更新：%s:%s' "$WEBUI_LISTEN" "$WEBUI_PORT")"
+	else
+		webui_log "$(ui_msg '外部访问参数已保存（会话 %ss / Token %s 天）' "$SESS_TTL" "$TOKEN_DAYS")"
+	fi
+	rm -f "$snap"
+	printf '{"success":true,"restarted":%s}\n' "$restarted"
 }
 
 # 名单键校验并赋值：$1=key $2=值 $3=错误文案模板（非法直接 exit 1）。
@@ -1330,6 +1483,12 @@ webuistop)
 	;;
 webuistatus)
 	api_webui_status
+	;;
+webuiconfsave)
+	api_webui_conf_save
+	;;
+webuilocalip)
+	api_webui_local_ip
 	;;
 webuipasswd)
 	api_webui_set_password

@@ -23,7 +23,7 @@ inst_msg() {
     '检测到 KernelSU') _im_out=$(printf 'KernelSU detected') ;;
     '检测到 APatch') _im_out=$(printf 'APatch detected') ;;
     '检测到 Magisk') _im_out=$(printf 'Magisk detected') ;;
-    '! Magisk 可能不支持模块 WebUI，可外部访问 http://127.0.0.1:5555 或使用 KsuWebUI 进入') _im_out=$(printf '%s%s' '! ' "$(printf 'Magisk may not support module WebUI,You can access it via http://127.0.0.1:5555 or use KsuWebUI to enter.')") ;;
+    '! Magisk 可能不支持模块 WebUI，可外部访问 http://127.0.0.1:%s 或使用 KsuWebUI 进入') _im_out=$(printf '%s%s' '! ' "$(printf 'Magisk may not support module WebUI, you can access it via http://127.0.0.1:%s or use KsuWebUI to enter.' "$1")") ;;
     '! 未识别当前 root 方案，继续安装') _im_out=$(printf '%s%s' '! ' "$(printf 'Root solution not identified, continuing install')") ;;
     '- 已保留 %s 项配置文件') _im_out=$(printf '%s%s' '- ' "$(printf 'Kept %s config file(s)' "$1")") ;;
     '! 配置 config/%s 保留失败，将使用默认配置') _im_out=$(printf '%s%s' '! ' "$(printf 'Failed to keep config/%s, defaults will be used' "$1")") ;;
@@ -145,7 +145,6 @@ elif [ "${APATCH:-}" = "true" ]; then
 elif [ "${MAGISK:-}" = "true" ] || [ -d /data/adb/magisk ]; then
     IS_MAGISK=1
     ui_print "$(inst_msg '检测到 Magisk')"
-    ui_print "$(inst_msg '! Magisk 可能不支持模块 WebUI，可外部访问 http://127.0.0.1:5555 或使用 KsuWebUI 进入')"
 else
     ui_print "$(inst_msg '! 未识别当前 root 方案，继续安装')"
 fi
@@ -190,6 +189,13 @@ fi
 # 语言选择与外部访问默认值共用同一落盘路径；config/ 已在上方保留段确保存在
 SETF="$MODPATH/config/setting.conf"
 mkdir -p "$MODPATH/config" 2>/dev/null
+
+# Magisk 提示显示保留后实际端口：升级保留旧端口，新装走默认 8888
+if [ -n "$IS_MAGISK" ]; then
+    MAGISK_WEB_PORT=$(sed -n 's/^WEBUI_PORT=//p' "$MODPATH/config/web.conf" 2>/dev/null | head -n 1 | tr -d '\r')
+    case "$MAGISK_WEB_PORT" in ''|*[!0-9]*) MAGISK_WEB_PORT=8888 ;; esac
+    ui_print "$(inst_msg '! Magisk 可能不支持模块 WebUI，可外部访问 http://127.0.0.1:%s 或使用 KsuWebUI 进入' "$MAGISK_WEB_PORT")"
+fi
 
 # ==================== 音量键选择界面语言 ====================
 # 放在 DNS 选择之前：语言是全局基调，先定它；超时 5 秒默认中文（与 DNS 选择同范式）

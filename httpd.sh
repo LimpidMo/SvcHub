@@ -3,7 +3,7 @@
 MODDIR=${0%/*}
 [ -n "$MODDIR" ] && [ -d "$MODDIR" ] || exit 1
 . "$MODDIR/lib.sh" 2>/dev/null || exit 1
-# 取界面语言（日志双语）；端口/监听等键沿用调用方已加载的值，不在此重读 web.conf
+# 取界面语言（日志双语）；端口/监听在 start 分支重读 web.conf，避免父进程缓存旧值
 [ -n "$LOAD_CFG_DONE" ] || load_cfg_sh
 
 # 自检走 127.0.0.1 必须直连：busybox wget 不认 no_proxy，http_proxy 会让它拿 502
@@ -13,11 +13,17 @@ clear_proxy_env() {
 
 case "$1" in
 start)
-    # 单实例：旧端口残留先清再起。
+    httpd_lock_acquire || { webui_log "$(ui_msg 'httpd 启动锁等待超时')"; exit 6; }
+    trap 'httpd_lock_release' EXIT
+    load_web_conf
+    # 目标端口已在监听才算已启动；pid 活着但端口不对（如刚改端口）在锁内清残留重拉
     if svc_running httpd; then
-        exit 0
+        if ! webui_port_down; then
+            exit 0
+        fi
+        kill_by_name httpd 2>/dev/null
+        rm -f "$RUNDIR/httpd.pid"
     fi
-    rm -f "$RUNDIR/httpd.pid"
     BB=$(webui_find_busybox) || { webui_log "$(ui_msg '启动失败：未找到可用 busybox（含 httpd）')"; exit 2; }
     # 记录实际可用的 busybox 路径：管理器通道 PATH 可能与 boot 环境不同，下载器兜底使用
     printf '%s\n' "$BB" > "$RUNDIR/busybox.path" 2>/dev/null
@@ -61,9 +67,11 @@ start)
     echo "$!" > "$RUNDIR/httpd.pid"
     sleep 1
     if svc_running httpd; then
-        # 进程存活≠端口监听，取一次 status 确认链路；回环固定连 127（配 0.0.0.0 时自检连它会自杀）。
-        if ( clear_proxy_env; busybox wget -q -O /dev/null "http://127.0.0.1:$WEBUI_PORT/cgi-bin/api.cgi?a=status" ) 2>/dev/null || \
-           ( clear_proxy_env; "$BB" wget -q -O /dev/null "http://127.0.0.1:$WEBUI_PORT/cgi-bin/api.cgi?a=status" ) 2>/dev/null; then
+        # 进程存活≠端口监听，取一次 status 确认链路；0.0.0.0 自检走 127.0.0.1，具体网卡 IP 自检走该 IP。
+        SELF_HOST=$WEBUI_LISTEN
+        [ "$SELF_HOST" = "0.0.0.0" ] && SELF_HOST=127.0.0.1
+        if ( clear_proxy_env; busybox wget -q -O /dev/null "http://$SELF_HOST:$WEBUI_PORT/cgi-bin/api.cgi?a=status" ) 2>/dev/null || \
+           ( clear_proxy_env; "$BB" wget -q -O /dev/null "http://$SELF_HOST:$WEBUI_PORT/cgi-bin/api.cgi?a=status" ) 2>/dev/null; then
             webui_log "$(ui_msg 'httpd 已启动（%s:%s，pid=%s）' "$WEBUI_LISTEN" "$WEBUI_PORT" "$(cat "$RUNDIR/httpd.pid" 2>/dev/null)")"
             exit 0
         fi
@@ -77,6 +85,8 @@ start)
     exit 4
     ;;
 stop)
+	httpd_lock_acquire || { webui_log "$(ui_msg 'httpd 停止锁等待超时')"; exit 6; }
+	trap 'httpd_lock_release' EXIT
 	# 组杀失败补直杀 pid（防 pid 丢失的孤儿残留）。
 	kill_by_name httpd 2>/dev/null
 	if svc_running httpd; then

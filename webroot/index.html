@@ -201,7 +201,7 @@
         .form-textarea { min-height: 100px; resize: vertical; font-family: monospace; font-size: 11px; line-height: 1.6; }
         .form-hint { font-size: 10px; color: var(--muted); margin-top: 4px; }
         .form-error { font-size: 10px; color: var(--danger); margin-top: 4px; }
-        .toast { position: fixed; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-fg); padding: 10px 20px; border-radius: 4px; font-size: 12px; z-index: 1000; opacity: 0; transition: opacity 0.2s; letter-spacing: 0.5px; }
+        .toast { position: fixed; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-fg); padding: 10px 20px; border-radius: 4px; font-size: 12px; z-index: 1000; opacity: 0; transition: opacity 0.2s; letter-spacing: 0.5px; pointer-events: none; }
         .run-bar { display: flex; gap: 8px; flex-shrink: 0; }
         .form-hint-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
         .form-hint-row .form-hint { margin-top: 0; flex: 1; }
@@ -566,7 +566,49 @@
                                     <button class="btn btn-lg btn-icon-text" style="width:100%;margin-top:8px;justify-content:center;height:auto;padding:6px 12px;" onclick="regenWebuiToken()" data-i18n-attr="title:btn.regen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><span data-i18n="btn.regen">重新生成（旧值立即失效）</span></button>
                                     <div class="form-hint" id="webui-token-hint" style="display:none;" data-i18n="hint.tokenDays">30 天内活跃有效</div>
                                 </div>
-                                <!-- <div class="form-hint">若监听地址为 0.0.0.0 局域网内可访问，请设强密码</div> -->
+                                <div id="webui-conf-box" style="margin-top:10px;">
+                                    <button type="button" class="btn btn-lg btn-icon-text" style="width:100%;justify-content:space-between;height:auto;padding:7px 12px;" onclick="toggleWebuiConf()" aria-expanded="false" aria-controls="webui-conf-body">
+                                        <span style="display:flex;align-items:center;gap:6px;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-i18n="label.webuiConf">监听与登录策略</span></span>
+                                        <svg id="webui-conf-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .15s;"><path d="M6 9l6 6 6-6"/></svg>
+                                    </button>
+                                    <div id="webui-conf-body" style="display:none;margin-top:8px;">
+                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                        <div>
+                                            <label class="form-label" for="input-webui-listen" data-i18n="label.webuiListen">监听地址</label>
+                                            <select class="form-input webui-conf-input" id="input-webui-listen">
+                                                <option value="127.0.0.1">127.0.0.1</option>
+                                                <option value="0.0.0.0">0.0.0.0</option>
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="input-webui-port" data-i18n="label.webuiPort">端口</label>
+                                            <input type="number" class="form-input webui-conf-input" id="input-webui-port" value="8888" min="1" max="65535" inputmode="numeric" placeholder="1~65535" title="1~65535" data-i18n-attr="placeholder:ph.webuiPort,title:ph.webuiPort">
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="input-webui-sess-ttl" data-i18n="label.webuiSessTtl">会话有效期（小时）</label>
+                                            <input type="number" class="form-input webui-conf-input" id="input-webui-sess-ttl" value="1" min="1" max="168" step="1" inputmode="numeric" placeholder="1~168" title="会话有效期请填 1~168 的整数小时（24 为一天，168 为一周）" oninput="webuiSessTtlDirty = true" data-i18n-attr="placeholder:ph.webuiSessTtl,title:err.webuiSessTtl">
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="input-webui-token-days" data-i18n="label.webuiTokenDays">Token 有效期（天）</label>
+                                            <input type="number" class="form-input webui-conf-input" id="input-webui-token-days" value="30" min="1" max="365" inputmode="numeric" placeholder="1~365" title="1~365" data-i18n-attr="placeholder:ph.webuiTokenDays,title:ph.webuiTokenDays">
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="input-webui-fail-max" data-i18n="label.webuiFailMax">失败锁定次数</label>
+                                            <input type="number" class="form-input webui-conf-input" id="input-webui-fail-max" value="5" min="1" max="100" inputmode="numeric" placeholder="1~100" title="1~100" data-i18n-attr="placeholder:ph.webuiFailMax,title:ph.webuiFailMax">
+                                        </div>
+                                        <div>
+                                            <label class="form-label" for="input-webui-fail-lock" data-i18n="label.webuiFailLock">锁定时长（秒）</label>
+                                            <input type="number" class="form-input webui-conf-input" id="input-webui-fail-lock" value="300" min="10" max="86400" inputmode="numeric" placeholder="10~86400" title="10~86400" data-i18n-attr="placeholder:ph.webuiFailLock,title:ph.webuiFailLock">
+                                        </div>
+                                    </div>
+                                    <div class="form-hint" data-i18n="hint.webuiConf">修改监听或端口保存后会自动重开外部访问</div>
+                                    <div class="form-hint" id="webui-conf-http-hint" style="display:none;" data-i18n="hint.webuiConfManagerOnly">访问参数仅可在管理器内修改</div>
+                                    <div style="display:flex;gap:8px;margin-top:8px;">
+                                        <button type="button" class="btn btn-lg btn-icon-text" id="btn-webui-conf-reset" style="flex:1;margin-top:0;justify-content:center;height:auto;padding:6px 12px;" onclick="resetWebuiConf()" data-i18n-attr="title:btn.resetWebuiConf"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span data-i18n="btn.resetWebuiConf">恢复默认</span></button>
+                                        <button class="btn btn-lg btn-primary btn-icon-text" id="btn-webui-conf-save" style="flex:1;margin-top:0;justify-content:center;height:auto;padding:6px 12px;" onclick="saveWebuiConf()" data-i18n-attr="title:btn.saveWebuiConf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span data-i18n="btn.saveWebuiConf">保存访问参数</span></button>
+                                    </div>
+                                    </div>
+                                </div>
                             </div>
                             <div class="form-error" id="error-webui"></div>
                         </div>
@@ -1120,7 +1162,7 @@
             patrol_enabled: false,
             wake_lock_enabled: false,
             language: 'zh',
-            webui_enabled: false, webui_port: 5555,
+            webui_enabled: false, webui_port: 8888,
             update_proxy_prefix: '', update_check_interval: '0',
             show_termux_services: true, show_boot_commands: true, show_startstop: true, dock_fixed: false, show_counts: false
         };
@@ -1358,11 +1400,22 @@
                 'hint.wakeLock': '保持 CPU 唤醒，减少锁屏休眠解决巡检/启停响应延后问题，耗电略增',
                 'label.sleep': '检查间隔 (秒)，最小10秒，建议60秒', 'err.sleep': '最小值为10秒',
                 'label.webui': '外部访问', 'status.webuiLoading': '状态：加载中...',
-                'status.webuiRunning': '状态：运行中（http://本机IP:{port}）',
+                'status.webuiRunning': '状态：运行中（http://{listen}:{port}）',
                 'status.webuiOff': '状态：已关闭', 'status.webuiDefaultPw': '当前仍是默认密码，修改后才能开启外部访问',
                 'status.webuiNotRun': '状态：已开启但 httpd 未运行（请关闭重开，或查看 webui 日志）',
                 'ph.oldPw': '旧密码', 'ph.newPw': '新密码', 'ph.newPw2': '再次输入',
                 'ph.token': '若无token呈现，点击重新生成',
+                'label.webuiConf': '监听与登录策略', 'label.webuiListen': '监听地址', 'label.webuiPort': '端口',
+                'label.webuiSessTtl': '会话有效期（小时）', 'label.webuiTokenDays': 'Token 有效期（天）',
+                'label.webuiFailMax': '失败锁定次数', 'label.webuiFailLock': '锁定时长（秒）',
+                'hint.webuiConf': '修改监听或端口保存后会自动重开外部访问',
+                'opt.webuiListenLocal': '127.0.0.1 仅本机',
+                'opt.webuiListenNic': '{ip} 当前 WiFi',
+                'opt.webuiListenAll': '0.0.0.0 所有接口',
+                'hint.webuiConfManagerOnly': '访问参数仅可在管理器内修改', 'btn.saveWebuiConf': '保存访问参数', 'btn.resetWebuiConf': '恢复默认',
+                'ph.webuiPort': '1~65535', 'ph.webuiSessTtl': '1~168',
+                'ph.webuiTokenDays': '1~365', 'ph.webuiFailMax': '1~100', 'ph.webuiFailLock': '10~86400',
+                'err.webuiSessTtl': '会话有效期请填 1~168 的整数小时（24 为一天，168 为一周）',
                 'label.bootcmds': '请自行确认命令安全性和可用性后再放入',
                 'hint.bootcmds': '模块启动时执行；编辑完成后点击框外自动保存',
                 'hint.bootcmdsTest': '测试模式：编辑的内容不会保存开机命令中',
@@ -1564,11 +1617,22 @@
                 'title.patrol': 'Auto patrol: when off, only periodic restarts stop; stop-window exit / screen unlock / Wi-Fi recovery still apply',
                 'label.sleep': 'Interval (sec), min 10, 60 recommended', 'err.sleep': 'Minimum is 10 seconds',
                 'label.webui': 'Web Access', 'status.webuiLoading': 'Status: loading...',
-                'status.webuiRunning': 'Status: running (http://<device-ip>:{port})',
+                'status.webuiRunning': 'Status: running (http://{listen}:{port})',
                 'status.webuiOff': 'Status: off', 'status.webuiDefaultPw': 'The default password is still active; change it before enabling web access',
                 'status.webuiNotRun': 'Status: enabled but httpd is not running (toggle off then on, or check the webui log)',
                 'ph.oldPw': 'Current password', 'ph.newPw': 'New password', 'ph.newPw2': 'Repeat password',
                 'ph.token': 'No token shown? Tap regenerate',
+                'label.webuiConf': 'Listen & sign-in policy', 'label.webuiListen': 'Listen address', 'label.webuiPort': 'Port',
+                'label.webuiSessTtl': 'Session TTL (hours)', 'label.webuiTokenDays': 'Token TTL (days)',
+                'label.webuiFailMax': 'Max login failures', 'label.webuiFailLock': 'Lock duration (sec)',
+                'hint.webuiConf': 'Saving a changed listen address or port reopens web access',
+                'opt.webuiListenLocal': '127.0.0.1 local only',
+                'opt.webuiListenNic': '{ip} current Wi-Fi',
+                'opt.webuiListenAll': '0.0.0.0 all interfaces',
+                'hint.webuiConfManagerOnly': 'Access parameters can only be changed in the manager', 'btn.saveWebuiConf': 'Save access parameters', 'btn.resetWebuiConf': 'Reset defaults',
+                'ph.webuiPort': '1~65535', 'ph.webuiSessTtl': '1~168',
+                'ph.webuiTokenDays': '1~365', 'ph.webuiFailMax': '1~100', 'ph.webuiFailLock': '10~86400',
+                'err.webuiSessTtl': 'Session TTL must be a whole number of hours from 1 to 168 (24 = 1 day, 168 = 7 days)',
                 'label.bootcmds': 'Confirm the command is safe and usable before adding it, run a command line by line',
                 'hint.bootcmds': 'Runs at module start; saved automatically when you tap outside',
                 'hint.bootcmdsTest': 'Test mode: edits are not saved to the boot command',
@@ -2738,6 +2802,7 @@
             updateServiceCounts();
             updateBinListCounts();
             updateWifiPickBtn();
+            syncListenLabels();
             updateScreenPickBtn();
             updateScreenOnPickBtn();
             updateLogRefreshBtn();
@@ -3988,6 +4053,21 @@
         // 自定义下拉选择：拦截原生选择面板，改用页面统一样式的选项弹窗
         let selectSheetTarget = null;
         let selectSheetOpenedAt = 0;
+        function paintSelectOptionButton(b, opt, sel) {
+            b.className = 'select-opt' + (opt.value === sel.value ? ' active' : '');
+            b.textContent = '';
+            const txt = document.createElement('span');
+            txt.textContent = (opt.dataset.sheetLabel || opt.textContent).trim();
+            b.appendChild(txt);
+            if (opt.value === sel.value) b.insertAdjacentHTML('beforeend', ICONS.check);
+        }
+        function createSelectOptionButton(opt, sel) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.onclick = () => pickSelectOption(opt.value);
+            paintSelectOptionButton(b, opt, sel);
+            return b;
+        }
         function openSelectSheet(sel) {
             selectSheetTarget = sel;
             const lab = sel.parentElement ? sel.parentElement.querySelector('label') : null;
@@ -3998,18 +4078,12 @@
             const list = document.getElementById('modal-select-list');
             list.innerHTML = '';
             for (const opt of sel.options) {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'select-opt' + (opt.value === sel.value ? ' active' : '');
-                const txt = document.createElement('span');
-                txt.textContent = opt.textContent.trim();
-                b.appendChild(txt);
-                if (opt.value === sel.value) b.insertAdjacentHTML('beforeend', ICONS.check);
-                b.onclick = () => pickSelectOption(opt.value);
-                list.appendChild(b);
+                if (opt.dataset.sheetExtra === '1') continue; // 标记为异步追加的项由 sheetopen 监听方补齐
+                list.appendChild(createSelectOptionButton(opt, sel));
             }
             showAnyModal('modal-select');
             selectSheetOpenedAt = Date.now();
+            sel.dispatchEvent(new CustomEvent('sheetopen', { bubbles: true }));
         }
         // 触摸点击会先触发 pointerdown 再派发 click 落到刚出现的遮罩上，短暂忽略防闪关
         function onSelectBackdrop(e) {
@@ -5189,7 +5263,7 @@
         async function webuistatus() {
             const r = await invoke('webuistatus');
             if (r.errno !== 0) return null;
-            try { return JSON.parse(r.stdout || '{}'); } catch (e) { return null; }
+            try { const d = JSON.parse(r.stdout || '{}'); return d && d.success === true ? d : null; } catch (e) { return null; }
         }
 
         // 面板状态 10 秒缓存（webuistatus 轻量但仍走一次 sh，后台操作完强制刷新即时）。
@@ -5206,41 +5280,266 @@
             };
         }
 
-        // 面板渲染（纯展示）；state: { enabled, running, port, mustChange }
+        // 面板渲染（纯展示）；state: { enabled, running, port, mustChange, st }
         function renderWebuiPanel(state) {
             const { sw, panel, stEl, manage } = webuiPanelEls();
-            const { enabled, running, port, mustChange } = state;
+            const { enabled, running, port, mustChange, st } = state;
             configData.webui_port = port;
             document.querySelectorAll('.webui-port').forEach(el => { el.textContent = port; });
             sw.checked = enabled;
             // 关闭但仍是默认密码时保持面板可见，用户才能改密后再开启
-            panel.style.display = (enabled || mustChange) ? 'block' : 'none';
+            panel.style.display = (enabled || mustChange || httpMode) ? 'block' : 'none';
             const warn = document.getElementById('webui-default-warn');
             if (warn) warn.style.display = mustChange ? 'block' : 'none';
+            syncWebuiConfPanel(st || null);
             if (!enabled) {
                 stEl.textContent = t('status.webuiOff');
                 manage.style.display = 'block';
                 return;
             }
+            const listenAddr = (st && st.listen) || (webuiConfData && webuiConfData.listen) || '127.0.0.1';
             stEl.textContent = running === 'running'
-                ? t('status.webuiRunning', { port: port })
+                ? t('status.webuiRunning', { listen: listenAddr, port: port })
                 : t('status.webuiNotRun');
             manage.style.display = 'block';
             document.getElementById('error-webui').textContent = '';
         }
 
-        async function refreshWebuiPanel(force = false) {
-            const { sw, panel, manage } = webuiPanelEls();
-            // 直连：开关禁用，改密/Token 可用；状态由登录时 getsettings 附带，免一次 webuistatus。
-            if (httpMode) {
-                sw.disabled = true;
-                manage.querySelectorAll('input,button').forEach(el => { el.disabled = false; });
-                panel.style.display = 'block';
-                renderWebuiPanel({ enabled: configData.webui_enabled, running: 'running', port: configData.webui_port, mustChange: false });
+        const SESS_TTL_HOURS_MIN = 1;
+        const SESS_TTL_HOURS_MAX = 168;
+        const SECONDS_PER_HOUR = 3600;
+        let webuiConfData = null;
+        let webuiSessTtlDirty = false;
+        let webuiConfSaving = false;
+
+        // 监听地址下拉：固定两项之外的「网卡/自定义 IP」槽位值 = 当前选中的非固定 IP（优先）或探测到的网卡 IP
+        let webuiLocalIp = '';
+        let webuiLocalIpTime = 0;
+        let webuiLocalIpReq = null;
+        const WEBUI_LOCAL_IP_TTL = 15000;
+
+        function isFixedListenIp(v) {
+            return v === '127.0.0.1' || v === '0.0.0.0';
+        }
+
+        function findListenExtraOption(sel) {
+            return sel.querySelector('option[data-sheet-extra="1"]');
+        }
+
+        // 唯一的附加 option 写入入口：ip 为空则移除，否则更新末尾那一项（收起显示纯 IP，说明放 dataset）
+        function upsertListenExtraOption(sel, ip) {
+            let opt = findListenExtraOption(sel);
+            if (!ip) {
+                if (opt) opt.remove();
+                return null;
+            }
+            if (!opt) {
+                opt = document.createElement('option');
+                opt.dataset.sheetExtra = '1';
+                sel.add(opt);
+            }
+            opt.value = ip;
+            opt.textContent = ip;
+            opt.dataset.sheetLabel = t('opt.webuiListenNic', { ip: ip });
+            return opt;
+        }
+
+        // 只刷文案与悬停提示（支持切语言），不改任何选中值
+        function syncListenLabels() {
+            const sel = document.getElementById('input-webui-listen');
+            if (!sel) return;
+            sel.options[0].dataset.sheetLabel = t('opt.webuiListenLocal');
+            sel.options[1].dataset.sheetLabel = t('opt.webuiListenAll');
+            const opt = findListenExtraOption(sel);
+            if (opt) opt.dataset.sheetLabel = t('opt.webuiListenNic', { ip: opt.value });
+            const cur = sel.options[sel.selectedIndex];
+            sel.title = cur ? cur.textContent : '';
+        }
+
+        function setWebuiListenSelectValue(val) {
+            const sel = document.getElementById('input-webui-listen');
+            if (!sel) return;
+            const target = val || '127.0.0.1';
+            upsertListenExtraOption(sel, isFixedListenIp(target) ? webuiLocalIp : target);
+            sel.value = target;
+            syncListenLabels();
+        }
+
+        // 弹窗里末尾网卡按钮的幂等同步：只动这一个按钮，不重建已显示的前两个固定按钮
+        function syncListenSheetExtraButton(sel) {
+            if (selectSheetTarget !== sel || !document.getElementById('modal-select').classList.contains('show')) return;
+            const list = document.getElementById('modal-select-list');
+            const opt = findListenExtraOption(sel);
+            let btn = list.querySelector('button[data-sheet-extra="1"]');
+            if (!opt) {
+                if (btn) btn.remove();
                 return;
             }
-            manage.querySelectorAll('input,button').forEach(el => { el.disabled = false; });
-            sw.disabled = false;
+            if (!btn) {
+                btn = createSelectOptionButton(opt, sel);
+                btn.dataset.sheetExtra = '1';
+                list.appendChild(btn);
+            } else {
+                paintSelectOptionButton(btn, opt, sel);
+            }
+        }
+
+        // 按当前选中态对齐附加项：选中固定项时用探测到的网卡 IP，选中非固定项时保留该值不被覆盖
+        function refreshListenExtraState(sel) {
+            const cur = sel.value;
+            upsertListenExtraOption(sel, isFixedListenIp(cur) || !cur ? webuiLocalIp : cur);
+            syncListenLabels();
+            syncListenSheetExtraButton(sel);
+        }
+
+        function isLanIpv4Candidate(ip) {
+            return /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && ip !== '0.0.0.0' && ip.indexOf('127.') !== 0;
+        }
+
+        function fetchWebuiLocalIp() {
+            if (webuiLocalIpReq) return webuiLocalIpReq;
+            if (webuiLocalIp && Date.now() - webuiLocalIpTime < WEBUI_LOCAL_IP_TTL) {
+                return Promise.resolve(webuiLocalIp);
+            }
+            webuiLocalIpReq = invoke('webuilocalip').then(r => {
+                let ip = '';
+                if (r && r.errno === 0 && r.stdout) {
+                    try {
+                        const d = JSON.parse(r.stdout);
+                        if (d && d.success === true && typeof d.ip === 'string') ip = d.ip.trim();
+                    } catch (e) { ip = ''; }
+                }
+                if (isLanIpv4Candidate(ip)) {
+                    webuiLocalIp = ip;
+                    webuiLocalIpTime = Date.now();
+                }
+                return webuiLocalIp;
+            }).catch(() => webuiLocalIp).then((ip) => {
+                webuiLocalIpReq = null;
+                return ip;
+            });
+            return webuiLocalIpReq;
+        }
+
+        // 点开监听地址下拉：先立即展示固定项，后台取到网卡 IP 后再追加到末尾（外部只读/保存中不拉取）
+        document.addEventListener('sheetopen', (e) => {
+            const sel = e.target;
+            if (!sel || sel.id !== 'input-webui-listen' || httpMode || webuiConfSaving) return;
+            refreshListenExtraState(sel);
+            fetchWebuiLocalIp().then(() => refreshListenExtraState(sel));
+        });
+
+        function fillWebuiConfInputs() {
+            if (!webuiConfData) return;
+            setWebuiListenSelectValue(webuiConfData.listen);
+            document.getElementById('input-webui-port').value = webuiConfData.port;
+            // webuiConfData.sess_ttl 统一存秒，界面按整数小时展示
+            document.getElementById('input-webui-sess-ttl').value = Math.min(SESS_TTL_HOURS_MAX, Math.max(SESS_TTL_HOURS_MIN, Math.round(webuiConfData.sess_ttl / SECONDS_PER_HOUR)));
+            document.getElementById('input-webui-token-days').value = webuiConfData.token_days;
+            document.getElementById('input-webui-fail-max').value = webuiConfData.fail_max;
+            document.getElementById('input-webui-fail-lock').value = webuiConfData.fail_lock;
+            webuiSessTtlDirty = false;
+        }
+
+        // 同步参数表单值与禁用态：首次从状态填充，之后不覆盖正在输入的内容；直连只读。
+        function syncWebuiConfPanel(st) {
+            if (!webuiConfData && st && st.sess_ttl !== undefined) {
+                webuiConfData = {
+                    listen: st.listen || '127.0.0.1',
+                    port: parseInt(st.port, 10) || 8888,
+                    sess_ttl: parseInt(st.sess_ttl, 10) || 3600,
+                    token_days: parseInt(st.token_days, 10) || 30,
+                    fail_max: parseInt(st.fail_max, 10) || 5,
+                    fail_lock: parseInt(st.fail_lock, 10) || 300,
+                };
+                fillWebuiConfInputs();
+            }
+            document.querySelectorAll('.webui-conf-input').forEach(el => { el.disabled = httpMode; });
+            const btn = document.getElementById('btn-webui-conf-save');
+            if (btn) btn.disabled = httpMode || webuiConfSaving;
+            const rbtn = document.getElementById('btn-webui-conf-reset');
+            if (rbtn) rbtn.disabled = httpMode || webuiConfSaving;
+            const tip = document.getElementById('webui-conf-http-hint');
+            if (tip) tip.style.display = httpMode ? 'block' : 'none';
+        }
+
+        async function saveWebuiConf() {
+            if (webuiConfSaving || httpMode) return;
+            const sessHours = webuiSessTtlDirty
+                ? document.getElementById('input-webui-sess-ttl').value.trim() : '';
+            if (webuiSessTtlDirty && (!/^[1-9]\d{0,2}$/.test(sessHours)
+                || Number(sessHours) < SESS_TTL_HOURS_MIN || Number(sessHours) > SESS_TTL_HOURS_MAX)) {
+                document.getElementById('error-webui').textContent = t('err.webuiSessTtl');
+                toast(t('err.webuiSessTtl'), true);
+                return;
+            }
+            const vals = {
+                WEBUI_LISTEN: document.getElementById('input-webui-listen').value.trim(),
+                WEBUI_PORT: document.getElementById('input-webui-port').value.trim(),
+                TOKEN_DAYS: document.getElementById('input-webui-token-days').value.trim(),
+                FAIL_MAX: document.getElementById('input-webui-fail-max').value.trim(),
+                FAIL_LOCK: document.getElementById('input-webui-fail-lock').value.trim(),
+            };
+            if (webuiSessTtlDirty) vals.SESS_TTL = String(Number(sessHours) * SECONDS_PER_HOUR);
+            const payload = Object.keys(vals).map(k => k + '=' + toB64(vals[k])).join('\n');
+            webuiConfSaving = true;
+            syncWebuiConfPanel(null);
+            toast(t('toast.saving'));
+            const r = await runAction('webuiconfsave', payload);
+            let d = null;
+            try { d = JSON.parse((r.stdout || '').trim() || '{}'); } catch (e) { /* 非 JSON 走通用失败 */ }
+            const ok = r.errno === 0 && !!(d && d.success);
+            if (ok) {
+                webuiConfData = {
+                    listen: vals.WEBUI_LISTEN,
+                    port: Number(vals.WEBUI_PORT),
+                    sess_ttl: (vals.SESS_TTL !== undefined ? Number(vals.SESS_TTL) : (webuiConfData ? webuiConfData.sess_ttl : 3600)),
+                    token_days: Number(vals.TOKEN_DAYS),
+                    fail_max: Number(vals.FAIL_MAX),
+                    fail_lock: Number(vals.FAIL_LOCK),
+                };
+                configData.webui_port = webuiConfData.port;
+            }
+            const hasRollbackFlag = !!(d && Object.prototype.hasOwnProperty.call(d, 'rolled_back'));
+            webuiConfSaving = false;
+            webuiPanelCache = null;
+            if (ok || hasRollbackFlag) {
+                // 保存成功或后端执行过回滚：清缓存重拉服务端真实值回填
+                webuiConfData = null;
+                await refreshWebuiPanel(true);
+                if (ok) {
+                    document.getElementById('error-webui').textContent = '';
+                    toast(t('toast.saved'));
+                } else {
+                    const msg = (d && d.error) || t('toast.saveFail');
+                    document.getElementById('error-webui').textContent = msg;
+                    toast(msg, true);
+                }
+            } else {
+                // 普通参数校验拒绝：后端未动文件，保留用户所有输入，仅恢复按钮可用态
+                syncWebuiConfPanel(null);
+                const msg = (d && d.error) || t('toast.saveFail');
+                document.getElementById('error-webui').textContent = msg;
+                toast(msg, true);
+            }
+        }
+
+        // 填入 6 项默认值并走统一保存流程（含端口冲突自动回滚）
+        function resetWebuiConf() {
+            if (webuiConfSaving || httpMode) return;
+            setWebuiListenSelectValue('127.0.0.1');
+            document.getElementById('input-webui-port').value = '8888';
+            document.getElementById('input-webui-sess-ttl').value = '1';
+            document.getElementById('input-webui-token-days').value = '30';
+            document.getElementById('input-webui-fail-max').value = '5';
+            document.getElementById('input-webui-fail-lock').value = '300';
+            webuiSessTtlDirty = true;
+            saveWebuiConf();
+        }
+
+        async function refreshWebuiPanel(force = false) {
+            const { sw, manage } = webuiPanelEls();
+            // 直连：开关与参数禁用，改密/Token 可用；状态也走只读 webuistatus 以取监听/策略参数。
             // 10 秒缓存复用，强制刷新跳过。
             let st = (!force && webuiPanelCache && Date.now() - webuiPanelCacheTime < WEBUI_PANEL_TTL)
                 ? webuiPanelCache : await webuistatus();
@@ -5249,11 +5548,14 @@
             const enabled = st ? st.enabled === '1' : configData.webui_enabled;
             configData.webui_enabled = enabled;
             const port = parseInt(st && st.port, 10) || configData.webui_port;
+            manage.querySelectorAll('input,button').forEach(el => { el.disabled = false; });
+            sw.disabled = httpMode;
             renderWebuiPanel({
                 enabled,
-                running: st ? st.running : 'stopped',
+                running: st ? st.running : (httpMode ? 'running' : 'stopped'),
                 port,
-                mustChange: !!(st && st.must_change_password),
+                mustChange: httpMode ? false : !!(st && st.must_change_password),
+                st,
             });
         }
 
@@ -5312,10 +5614,27 @@
             }
         }
 
+        function setWebuiConfOpen(open) {
+            document.getElementById('webui-conf-body').style.display = open ? 'block' : 'none';
+            document.getElementById('webui-conf-chevron').style.transform = open ? 'rotate(180deg)' : '';
+            const btn = document.querySelector('#webui-conf-box > button');
+            if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+
+        function toggleWebuiConf() {
+            const open = document.getElementById('webui-conf-body').style.display === 'none';
+            setWebuiConfOpen(open);
+            if (open) {
+                document.getElementById('webui-passwd-box').style.display = 'none';
+                document.getElementById('webui-token-box').style.display = 'none';
+            }
+        }
+
         function showWebuiPasswd() {
             const box = document.getElementById('webui-passwd-box');
             box.style.display = box.style.display === 'none' ? 'block' : 'none';
             document.getElementById('webui-token-box').style.display = 'none';
+            setWebuiConfOpen(false);
         }
 
         async function showWebuiToken() {
@@ -5324,6 +5643,7 @@
             if (box.style.display !== 'none') { box.style.display = 'none'; return; }
             box.style.display = 'block';
             document.getElementById('webui-passwd-box').style.display = 'none';
+            setWebuiConfOpen(false);
             const r = await invoke('webuitoken');
             try {
                 const d = JSON.parse(r.stdout || '{}');

@@ -700,11 +700,31 @@ update_set_update_ver() {
 # ---------- 外部访问配置（config/web.conf） ----------
 # 默认值。
 WEBUI_LISTEN_DEF=127.0.0.1
-WEBUI_PORT_DEF=5555
+WEBUI_PORT_DEF=8888
 SESS_TTL_DEF=3600
+# 会话有效期下限 60 秒 / 上限 604800 秒（1~168 小时）
+SESS_TTL_MIN_DEF=60
+SESS_TTL_MAX_DEF=604800
 TOKEN_DAYS_DEF=30
 FAIL_MAX_DEF=5
 FAIL_LOCK_DEF=300
+
+# 校验 IPv4 监听地址：四段 0~255 纯数字（纯 shell，无 fork）。
+valid_webui_listen() {
+	local ip=$1 a b c d seg
+	case "$ip" in *.*.*.*) ;; *) return 1 ;; esac
+	a=${ip%%.*}; ip=${ip#*.}
+	b=${ip%%.*}; ip=${ip#*.}
+	c=${ip%%.*}; ip=${ip#*.}
+	d=$ip
+	case "$d" in ''|*.*) return 1 ;; esac
+	for seg in "$a" "$b" "$c" "$d"; do
+		case "$seg" in ''|0?*|*[!0-9]*) return 1 ;; esac
+		[ "${#seg}" -le 3 ] || return 1
+		[ "$seg" -le 255 ] 2>/dev/null || return 1
+	done
+	return 0
+}
 
 # 读 web.conf（config/web.conf 唯一来源；单次 awk 白名单提取，非法回默认）。
 load_web_conf() {
@@ -735,16 +755,35 @@ load_web_conf() {
 	done <<EOF
 $out
 EOF
-	# 数字键统一钳制：非法回默认。
-	case "$WEBUI_PORT" in ''|*[!0-9]*) WEBUI_PORT=$WEBUI_PORT_DEF ;; esac
+	# 数字键统一钳制：非法回默认（拒绝前导零，防八进制解析或非法 JSON）。
+	case "$WEBUI_PORT" in ''|0?*|*[!0-9]*) WEBUI_PORT=$WEBUI_PORT_DEF ;; esac
 	[ "$WEBUI_PORT" -ge 1 ] 2>/dev/null && [ "$WEBUI_PORT" -le 65535 ] 2>/dev/null || WEBUI_PORT=$WEBUI_PORT_DEF
-	case "$SESS_TTL" in ''|*[!0-9]*) SESS_TTL=$SESS_TTL_DEF ;; esac
-	[ "$SESS_TTL" -ge 60 ] 2>/dev/null && [ "$SESS_TTL" -le 2592000 ] 2>/dev/null || SESS_TTL=$SESS_TTL_DEF
-	case "$TOKEN_DAYS" in ''|*[!0-9]*) TOKEN_DAYS=$TOKEN_DAYS_DEF ;; esac
+	case "$SESS_TTL" in ''|0?*|*[!0-9]*) SESS_TTL=$SESS_TTL_DEF ;; esac
+	[ "$SESS_TTL" -ge "$SESS_TTL_MIN_DEF" ] 2>/dev/null && [ "$SESS_TTL" -le "$SESS_TTL_MAX_DEF" ] 2>/dev/null || SESS_TTL=$SESS_TTL_DEF
+	case "$TOKEN_DAYS" in ''|0?*|*[!0-9]*) TOKEN_DAYS=$TOKEN_DAYS_DEF ;; esac
 	[ "$TOKEN_DAYS" -ge 1 ] 2>/dev/null && [ "$TOKEN_DAYS" -le 365 ] 2>/dev/null || TOKEN_DAYS=$TOKEN_DAYS_DEF
-	case "$FAIL_MAX" in ''|*[!0-9]*) FAIL_MAX=$FAIL_MAX_DEF ;; esac
+	case "$FAIL_MAX" in ''|0?*|*[!0-9]*) FAIL_MAX=$FAIL_MAX_DEF ;; esac
 	[ "$FAIL_MAX" -ge 1 ] 2>/dev/null && [ "$FAIL_MAX" -le 100 ] 2>/dev/null || FAIL_MAX=$FAIL_MAX_DEF
-	case "$FAIL_LOCK" in ''|*[!0-9]*) FAIL_LOCK=$FAIL_LOCK_DEF ;; esac
+	case "$FAIL_LOCK" in ''|0?*|*[!0-9]*) FAIL_LOCK=$FAIL_LOCK_DEF ;; esac
 	[ "$FAIL_LOCK" -ge 10 ] 2>/dev/null && [ "$FAIL_LOCK" -le 86400 ] 2>/dev/null || FAIL_LOCK=$FAIL_LOCK_DEF
+	valid_webui_listen "$WEBUI_LISTEN" || WEBUI_LISTEN=$WEBUI_LISTEN_DEF
 	return 0
+}
+
+# 把当前内存 6 键写成 web.conf（原子替换，600 权限），写后回读刷新内存。
+write_web_conf() {
+	local tmp="$WEB_CONF.tmp.$$.$RANDOM"
+	local wl=$WEBUI_LISTEN wp=$WEBUI_PORT st=$SESS_TTL td=$TOKEN_DAYS fm=$FAIL_MAX fl=$FAIL_LOCK
+	mkdir -p "$CONFIG_DIR" 2>/dev/null
+	{
+		printf '# SvcHub 外部访问配置（每项一行 KEY=value；开关开启时改监听/端口会自动重开生效）\n'
+		printf 'WEBUI_LISTEN=%s\nWEBUI_PORT=%s\nSESS_TTL=%s\nTOKEN_DAYS=%s\nFAIL_MAX=%s\nFAIL_LOCK=%s\n' \
+			"$WEBUI_LISTEN" "$WEBUI_PORT" "$SESS_TTL" "$TOKEN_DAYS" "$FAIL_MAX" "$FAIL_LOCK"
+	} > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+	chmod 600 "$tmp" 2>/dev/null
+	mv -f "$tmp" "$WEB_CONF" || { rm -f "$tmp"; return 1; }
+	load_web_conf
+	# 回读后 6 键须与写入前内存值完全一致，否则视为落盘失败。
+	[ "$WEBUI_LISTEN" = "$wl" ] && [ "$WEBUI_PORT" = "$wp" ] && [ "$SESS_TTL" = "$st" ] && \
+		[ "$TOKEN_DAYS" = "$td" ] && [ "$FAIL_MAX" = "$fm" ] && [ "$FAIL_LOCK" = "$fl" ]
 }

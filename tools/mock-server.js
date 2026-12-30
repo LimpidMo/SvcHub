@@ -20,7 +20,7 @@ const path = require('path');
 const { execFile, execFileSync } = require('child_process');
 
 const REPO = path.resolve(__dirname, '..');
-const WHITE = new Set(['svcusage', 'svcdetail', 'status', 'getconfig', 'getsettings', 'getservices', 'getfunc', 'saveconfig', 'savesettings', 'saveservices', 'readlog', 'logs', 'start', 'stop', 'clearlog', 'runcmd', 'runcmdtermux', 'webuistart', 'webuistop', 'webuistatus', 'webuipasswd', 'webuiregen', 'webuitoken', 'getupdates', 'saveupdates', 'updatecheck', 'updateone', 'updateall', 'updatestatus', 'updatestop', 'cfgls', 'cfgread', 'cfgsave', 'binlist', 'binlistrefresh', 'binliststatus', 'bincheck', 'binremove', 'bindownload', 'bindlstatus', 'bindlstop', 'openrepo']);
+const WHITE = new Set(['svcusage', 'svcdetail', 'status', 'getconfig', 'getsettings', 'getservices', 'getfunc', 'saveconfig', 'savesettings', 'saveservices', 'readlog', 'logs', 'start', 'stop', 'clearlog', 'runcmd', 'runcmdtermux', 'webuistart', 'webuistop', 'webuistatus', 'webuiconfsave', 'webuilocalip', 'webuipasswd', 'webuiregen', 'webuitoken', 'getupdates', 'saveupdates', 'updatecheck', 'updateone', 'updateall', 'updatestatus', 'updatestop', 'cfgls', 'cfgread', 'cfgsave', 'binlist', 'binlistrefresh', 'binliststatus', 'bincheck', 'binremove', 'bindownload', 'bindlstatus', 'bindlstop', 'openrepo']);
 const OUT_MAX = 512 * 1024;
 
 // 命令行参数：模式必须是第一个参数（reset/stop/reflash），其余为可选隔离参数。
@@ -118,7 +118,7 @@ function copyScripts() {
     // 公共库按职责拆分后整目录覆盖（整体删再拷，避免旧文件残留在沙盒里）
     fs.rmSync(path.join(sandbox, 'lib'), { recursive: true, force: true });
     fs.cpSync(path.join(REPO, 'lib'), path.join(sandbox, 'lib'), { recursive: true });
-    // web.conf 不入库，本地存在才拷；缺失时 load_web_conf 回退内置默认（5555/3600/30/5/300）
+    // web.conf 不入库，本地存在才拷；缺失时 load_web_conf 回退内置默认（8888/3600/30/5/300）
     const webConf = path.join(REPO, 'config', 'web.conf');
     if (fs.existsSync(webConf)) {
         fs.copyFileSync(webConf, path.join(sandbox, 'config', 'web.conf'));

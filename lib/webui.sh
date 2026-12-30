@@ -1,6 +1,9 @@
 # SvcHub 公共库：外部访问会话、登录失败计数、密码/Token、端口探测与 httpd 助手。
 
 WEBUI_LOG="$LOG_DIR/webui.log"
+# httpd start/stop 互斥锁目录（防并发拉起与 pid 竞争）
+HTTPD_LOCK_DIR="$RUNDIR/httpd.lock"
+HTTPD_LOCK_OWNED=""
 # 默认密码单点定义：生成默认哈希、升级迁移推断、改密拒绝回设共用
 WEBUI_DEFAULT_PASSWORD=admin
 # 登录会话目录（run/ 下，与 pid 文件同级；绝不能放 webroot 文档根下，httpd 会静态外泄）。
@@ -294,4 +297,40 @@ fail_sweep() {
 		unlock=$(cat "$f" 2>/dev/null | tr -dc '0-9:' | sed 's/^.*://')
 		[ "$unlock" -gt 0 ] 2>/dev/null && [ "$unlock" -le "$now" ] 2>/dev/null && rm -f "$f"
 	done
+}
+
+# ---------- httpd 启停互斥锁 ----------
+
+# 获取 httpd 锁：最多等待约 10 秒，仅清理持有进程已死亡的残留锁；成功返回 0，超时返回 1。
+httpd_lock_acquire() {
+	local i lpid
+	mkdir -p "$RUNDIR" 2>/dev/null
+	i=0
+	while [ "$i" -lt 50 ]; do
+		if mkdir "$HTTPD_LOCK_DIR" 2>/dev/null; then
+			echo $$ > "$HTTPD_LOCK_DIR/pid" 2>/dev/null
+			HTTPD_LOCK_OWNED=1
+			return 0
+		fi
+		# 仅在 pid 文件存在且持有者已死/非法时原子改名清理，避免误删对方刚建的新锁
+		if [ -f "$HTTPD_LOCK_DIR/pid" ]; then
+			lpid=""
+			IFS= read -r lpid < "$HTTPD_LOCK_DIR/pid" 2>/dev/null || :
+			if [ -n "$lpid" ] && { case "$lpid" in *[!0-9]*) true ;; *) ! kill -0 "$lpid" 2>/dev/null ;; esac; }; then
+				mv "$HTTPD_LOCK_DIR" "$HTTPD_LOCK_DIR.dead.$$" 2>/dev/null && rm -rf "$HTTPD_LOCK_DIR.dead.$$"
+			fi
+		fi
+		sleep 0.2
+		i=$((i + 1))
+	done
+	return 1
+}
+
+# 释放自己持有的 httpd 锁（幂等）。
+httpd_lock_release() {
+	if [ "$HTTPD_LOCK_OWNED" = "1" ]; then
+		rm -rf "$HTTPD_LOCK_DIR" 2>/dev/null
+		HTTPD_LOCK_OWNED=""
+	fi
+	return 0
 }

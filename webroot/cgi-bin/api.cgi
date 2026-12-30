@@ -277,6 +277,16 @@ webuistatus)
         cgi_fail "401 Unauthorized" "$(ui_msg 未登录)"
     fi
     ;;
+webuilocalip)
+    # 仅返回本机局域网 IP 供监听地址下拉选择（只读）。
+    if auth_check 0; then
+        require_password_changed
+        OUT=$(api_webui_local_ip 2>/dev/null)
+        cgi_authed "$OUT"
+    else
+        cgi_fail "401 Unauthorized" "$(ui_msg 未登录)"
+    fi
+    ;;
 webuipasswd|webuiregen)
     auth_check 0 || { cgi_fail "401 Unauthorized" "$(ui_msg 未登录)"; exit 0; }
     # 改密是首次登录唯一放行的操作；Token 轮换仍需先完成改密
@@ -303,8 +313,8 @@ webuipasswd|webuiregen)
     esac
     cgi_authed "$OUT"
     ;;
-webuistart|webuistop)
-    # 开关走管理器，CGI 不代理。
+webuistart|webuistop|webuiconfsave)
+    # 开关与监听/登录参数仅管理器可改（避免外部直连改端口自断连接），CGI 不代理。
     cgi_fail "403 Forbidden" "$(ui_msg 请在管理器内操作)"
     ;;
 svcstatus|svcusage|svcdetail|getsettings|getservices|getfunc|binlist|binlistrefresh|binliststatus|bincheck|binremove|bindownload|bindlstatus|bindlstop|savesettings|saveservices|start|stop|logs|readlog|clearlog|runcmd|runcmdtermux|getupdates|saveupdates|updatecheck|updateone|updateall|updatestatus|updatestop|cfgls|cfgread|cfgsave)

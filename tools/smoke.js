@@ -3,7 +3,7 @@
 // 用法：node tools/smoke.js
 //
 // 所有用例共享一个沙盒，顺序固定，新增用例不要依赖前序状态：
-//   页面/状态 → 设置 → 服务启停 → 服务配置 → 命令 → 外部通道 → 登录锁定 → disable
+//   页面/状态 → 设置 → 服务启停 → 服务配置 → 命令 → 外部通道 → 登录锁定 → 外部访问参数 → disable
 // 其中「服务启停」必须在「服务配置」之前（后者会替换示例服务）。
 // 测试结束（含失败）会停桥、停沙盒服务、删临时沙盒根。
 'use strict';
@@ -620,6 +620,186 @@ async function testLoginLock(ctx) {
     clearFailFiles(ctx);
 }
 
+async function testWebuiConf(ctx) {
+    const confPath = path.join(ctx.sandbox, 'config', 'web.conf');
+    // 自包含：确保外部访问已开且配置复位到干净基线
+    const en = await execJson(ctx.bridgePort, 'webuistart');
+    ok('webuistart for conf test', !!(en && en.success === true), JSON.stringify(en));
+    const reset = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_LISTEN: '127.0.0.1', WEBUI_PORT: String(ctx.webPort), SESS_TTL: '3600' }));
+    ok('webuiconfsave reset baseline', !!(reset && reset.success === true), JSON.stringify(reset));
+    if (reset && reset.restarted === true) {
+        await waitFor(async () => (await request(ctx.ext + '/cgi-bin/api.cgi?a=status')).status === 200, 5000, 'baseline httpd');
+    }
+    const baseStatus = await request(ctx.ext + '/cgi-bin/api.cgi?a=status');
+    eq('baseline ext status ready', 200, baseStatus.status);
+
+    let st = await execJson(ctx.bridgePort, 'webuistatus');
+    ok('webuistatus exposes web.conf fields', !!(st && st.success === true && typeof st.listen === 'string' && typeof st.sess_ttl === 'number' && typeof st.token_days === 'number' && typeof st.fail_max === 'number' && typeof st.fail_lock === 'number'), JSON.stringify(st));
+    eq('webuistatus default listen', '127.0.0.1', st.listen);
+    eq('webuistatus default sess_ttl', 3600, st.sess_ttl);
+
+    // 外部直连改访问参数拒绝（403，无需登录态）
+    const res0 = await request(ctx.ext + '/cgi-bin/api.cgi?a=webuiconfsave', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: 'WEBUI_PORT=5556',
+    });
+    eq('ext webuiconfsave forbidden', 403, res0.status);
+
+    // 非法参数整单拒绝且文件不变
+    const before = fs.readFileSync(confPath, 'utf8');
+    const badCases = [
+        ['port 0', { WEBUI_PORT: '0' }],
+        ['port too large', { WEBUI_PORT: '70000' }],
+        ['port overflow string', { WEBUI_PORT: '999999999999999999999' }],
+        ['port leading zero', { WEBUI_PORT: '08080' }],
+        ['port leading zero simple', { WEBUI_PORT: '05555' }],
+        ['listen bad ip', { WEBUI_LISTEN: '256.1.1.1' }],
+        ['listen injection', { WEBUI_LISTEN: '127.0.0.1 -p 80' }],
+        ['listen leading zero segment', { WEBUI_LISTEN: '127.0.0.01' }],
+        ['sess too short', { SESS_TTL: '10' }],
+        ['sess below one hour', { SESS_TTL: '3599' }],
+        ['sess over one week', { SESS_TTL: '604801' }],
+        ['sess leading zero octal', { SESS_TTL: '03600' }],
+        ['sess leading zero with 8', { SESS_TTL: '080' }],
+        ['token days too large', { TOKEN_DAYS: '999' }],
+        ['token days leading zero', { TOKEN_DAYS: '08' }],
+        ['fail_max zero', { FAIL_MAX: '0' }],
+        ['fail_max leading zero', { FAIL_MAX: '05' }],
+        ['fail_lock too short', { FAIL_LOCK: '1' }],
+        ['fail_lock leading zero', { FAIL_LOCK: '080' }],
+        ['unknown key', { NOPE: '1' }],
+    ];
+    let noRollback = true;
+    for (const [label, payload] of badCases) {
+        const r = await execJson(ctx.bridgePort, 'webuiconfsave', kv(payload));
+        ok('webuiconfsave rejects ' + label, !!(r && r.success === false), JSON.stringify(r));
+        if (r && 'rolled_back' in r) noRollback = false;
+    }
+    ok('webuiconfsave rejects without rolled_back', noRollback);
+    eq('web.conf unchanged on rejects', before, fs.readFileSync(confPath, 'utf8'));
+    st = await execJson(ctx.bridgePort, 'webuistatus');
+    ok('webuistatus still 3600 after leading zero rejects', !!(st && st.success === true && st.sess_ttl === 3600), JSON.stringify(st));
+
+    // 仅改登录策略参数：不重启 httpd，CGI 立即按新 FAIL_MAX=2 锁定
+    let r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ FAIL_MAX: '2', FAIL_LOCK: '60', SESS_TTL: '7200', TOKEN_DAYS: '7' }));
+    ok('webuiconfsave policy saved without restart', !!(r && r.success === true && r.restarted === false), JSON.stringify(r));
+    clearFailFiles(ctx);
+    for (let i = 1; i <= 2; i++) {
+        const res = await request(ctx.ext + '/cgi-bin/api.cgi?a=login', {
+            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=bad',
+        });
+        eq('custom FAIL_MAX attempt ' + i + ' is 401', 401, res.status);
+    }
+    const locked = await request(ctx.ext + '/cgi-bin/api.cgi?a=login', {
+        method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'password=bad',
+    });
+    eq('custom FAIL_MAX 3rd attempt is 429', 429, locked.status);
+    clearFailFiles(ctx);
+
+    // 正常边界：一周会话有效期与缺键沿用原值
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ SESS_TTL: '604800' }));
+    ok('webuiconfsave week sess_ttl ok', !!(r && r.success === true && r.restarted === false), JSON.stringify(r));
+    ok('web.conf sess_ttl=604800', fs.readFileSync(confPath, 'utf8').indexOf('SESS_TTL=604800') >= 0);
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ SESS_TTL: '5400' }));
+    ok('webuiconfsave 90min sess_ttl ok', !!(r && r.success === true && r.restarted === false), JSON.stringify(r));
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ FAIL_MAX: '5' }));
+    ok('webuiconfsave omitted keys kept', !!(r && r.success === true && r.restarted === false), JSON.stringify(r));
+    ok('web.conf keeps omitted SESS_TTL=5400', fs.readFileSync(confPath, 'utf8').indexOf('SESS_TTL=5400') >= 0);
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ SESS_TTL: '3600' }));
+    ok('webuiconfsave restore sess_ttl ok', !!(r && r.success === true), JSON.stringify(r));
+
+    // 改端口：开关开启中自动重启 httpd 到新端口，旧端口关闭
+    const newPort = await freePort();
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(newPort) }));
+    ok('webuiconfsave port restart ok', !!(r && r.success === true && r.restarted === true), JSON.stringify(r));
+    st = await execJson(ctx.bridgePort, 'webuistatus');
+    eq('webuistatus reports new port', newPort, st && st.port);
+    const moved = await request('http://127.0.0.1:' + newPort + '/cgi-bin/api.cgi?a=status');
+    eq('httpd listening on new port', 200, moved.status);
+    let oldClosed = false;
+    try {
+        const oldRes = await request(ctx.ext + '/cgi-bin/api.cgi?a=status');
+        oldClosed = oldRes.status !== 200;
+    } catch (e) { oldClosed = true; }
+    ok('old port closed after move', oldClosed);
+
+    // 目标端口被外部占用：重启失败自动回滚 web.conf 并恢复当前端口 httpd
+    const busySrv = http.createServer((req, res) => { res.statusCode = 404; res.end('occupied'); });
+    await new Promise((resolve) => busySrv.listen(0, '127.0.0.1', resolve));
+    const busyPort = busySrv.address().port;
+    try {
+        r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(busyPort) }));
+        ok('busy port rejected with rollback', !!(r && r.success === false && r.rolled_back === true), JSON.stringify(r));
+        st = await execJson(ctx.bridgePort, 'webuistatus');
+        eq('rollback restores port in status', newPort, st && st.port);
+        const back = await request('http://127.0.0.1:' + newPort + '/cgi-bin/api.cgi?a=status');
+        eq('rollback restores httpd on previous port', 200, back.status);
+    } finally {
+        await new Promise((resolve) => busySrv.close(resolve));
+    }
+
+    // 改回原端口并恢复默认登录策略，避免影响后续用例
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(ctx.webPort) }));
+    ok('restore original port ok', !!(r && r.success === true && r.restarted === true), JSON.stringify(r));
+    const restored = await request(ctx.ext + '/cgi-bin/api.cgi?a=status');
+    eq('original ext port serving again', 200, restored.status);
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ SESS_TTL: '3600', TOKEN_DAYS: '30', FAIL_MAX: '5', FAIL_LOCK: '300' }));
+    ok('restore policy defaults ok', !!(r && r.success === true), JSON.stringify(r));
+
+    // 恢复默认（6 项 DEFAULT 值，与前端 resetWebuiConf 提交一致）
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(newPort), SESS_TTL: '7200', TOKEN_DAYS: '12', FAIL_MAX: '9', FAIL_LOCK: '120' }));
+    ok('pre-reset non-default saved', !!(r && r.success === true), JSON.stringify(r));
+    const defPayload = { WEBUI_LISTEN: '127.0.0.1', WEBUI_PORT: '8888', SESS_TTL: '3600', TOKEN_DAYS: '30', FAIL_MAX: '5', FAIL_LOCK: '300' };
+    const port8888Free = await new Promise((resolve) => {
+        const srv = http.createServer();
+        srv.once('error', () => resolve(false));
+        srv.listen(8888, '127.0.0.1', () => srv.close(() => resolve(true)));
+    });
+    r = await execJson(ctx.bridgePort, 'webuiconfsave', kv(defPayload));
+    if (port8888Free) {
+        ok('reset defaults restarts to 8888', !!(r && r.success === true && r.restarted === true), JSON.stringify(r));
+        const c8888 = fs.readFileSync(confPath, 'utf8');
+        ok('web.conf reset all 6 defaults', c8888.includes('WEBUI_LISTEN=127.0.0.1') && c8888.includes('WEBUI_PORT=8888') && c8888.includes('SESS_TTL=3600') && c8888.includes('TOKEN_DAYS=30') && c8888.includes('FAIL_MAX=5') && c8888.includes('FAIL_LOCK=300'), c8888);
+        const on8888 = await request('http://127.0.0.1:8888/cgi-bin/api.cgi?a=status');
+        eq('default port 8888 serving CGI', 200, on8888.status);
+        r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(ctx.webPort) }));
+        ok('restore sandbox port after 8888 reset', !!(r && r.success === true && r.restarted === true), JSON.stringify(r));
+        const backToSandbox = await request(ctx.ext + '/cgi-bin/api.cgi?a=status');
+        eq('sandbox port restored after 8888 test', 200, backToSandbox.status);
+    } else {
+        // 8888 被外部占用：恢复默认也应回滚保护旧实例
+        ok('reset defaults to busy 8888 rolls back', !!(r && r.success === false && r.rolled_back === true), JSON.stringify(r));
+        st = await execJson(ctx.bridgePort, 'webuistatus');
+        eq('busy 8888 reset keeps old port', newPort, st && st.port);
+        r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(ctx.webPort), SESS_TTL: '3600', TOKEN_DAYS: '30', FAIL_MAX: '5', FAIL_LOCK: '300' }));
+        ok('restore sandbox port after busy 8888 rollback', !!(r && r.success === true), JSON.stringify(r));
+    }
+
+    // disable 文件存在时不自动重启 httpd（只写盘）
+    const disPort = await freePort();
+    try {
+        fs.writeFileSync(path.join(ctx.sandbox, 'disable'), '');
+        r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(disPort) }));
+        ok('disable saves port without restart', !!(r && r.success === true && r.restarted === false), JSON.stringify(r));
+        ok('disable web.conf has new port', fs.readFileSync(confPath, 'utf8').indexOf('WEBUI_PORT=' + disPort) >= 0);
+        const stillOld = await request(ctx.ext + '/cgi-bin/api.cgi?a=status');
+        eq('disable keeps old httpd serving', 200, stillOld.status);
+    } finally {
+        fs.rmSync(path.join(ctx.sandbox, 'disable'), { force: true });
+    }
+    st = await execJson(ctx.bridgePort, 'webuistatus');
+    if (st && st.port !== ctx.webPort) {
+        r = await execJson(ctx.bridgePort, 'webuiconfsave', kv({ WEBUI_PORT: String(ctx.webPort) }));
+        ok('restore port after disable test', !!(r && r.success === true && r.restarted === true), JSON.stringify(r));
+    }
+    const reEn = await execJson(ctx.bridgePort, 'webuistart');
+    ok('webuistart after disable test', !!(reEn && reEn.success === true), JSON.stringify(reEn));
+    const reStatus = await request(ctx.ext + '/cgi-bin/api.cgi?a=status');
+    eq('ext status after disable test', 200, reStatus.status);
+    ok('web.conf port restored to ctx.webPort', fs.readFileSync(confPath, 'utf8').indexOf('WEBUI_PORT=' + ctx.webPort) >= 0);
+}
+
 async function testDisable(ctx) {
     await execJson(ctx.bridgePort, 'stop supervisor');
     fs.writeFileSync(path.join(ctx.sandbox, 'disable'), '');
@@ -644,6 +824,7 @@ async function main() {
         await testCommands(ctx);
         await testExternalAuth(ctx);
         await testLoginLock(ctx);
+        await testWebuiConf(ctx);
         await testDisable(ctx);
     } catch (err) {
         fail++;

@@ -861,5 +861,57 @@ case "$_ls_saved" in
 *) check "termux service no runtime PATH" ok ok ;;
 esac
 
+# ---------- 外部访问 web.conf：监听地址校验与原子写回读 ----------
+for _ip_ok in 127.0.0.1 0.0.0.0 192.168.1.255 255.255.255.255; do
+	check_true "valid listen $_ip_ok" valid_webui_listen "$_ip_ok"
+done
+for _ip_bad in '' 256.1.1.1 1.2.3 1.2.3.4.5 1.2.3. ::1 '127.0.0.1:80' '127.0.0.1;id' abc '010.0.0.1' '127.00.0.1' '0.0.0.01'; do
+	check_false "bad listen [$_ip_bad]" valid_webui_listen "$_ip_bad"
+done
+
+WC_BAK=$WEB_CONF
+WEB_CONF="$TMP/config/web.conf"
+WEBUI_LISTEN=0.0.0.0; WEBUI_PORT=16666; SESS_TTL=900; TOKEN_DAYS=15; FAIL_MAX=8; FAIL_LOCK=120
+check_true "write web.conf ok" write_web_conf
+check "web.conf written content" 'WEBUI_LISTEN=0.0.0.0
+WEBUI_PORT=16666
+SESS_TTL=900
+TOKEN_DAYS=15
+FAIL_MAX=8
+FAIL_LOCK=120' "$(grep -E '^(WEBUI_LISTEN|WEBUI_PORT|SESS_TTL|TOKEN_DAYS|FAIL_MAX|FAIL_LOCK)=' "$WEB_CONF")"
+WEBUI_LISTEN=; WEBUI_PORT=; SESS_TTL=
+load_web_conf
+check "web.conf roundtrip listen" '0.0.0.0' "$WEBUI_LISTEN"
+check "web.conf roundtrip port" '16666' "$WEBUI_PORT"
+check "web.conf roundtrip sess" '900' "$SESS_TTL"
+check "web.conf roundtrip days" '15' "$TOKEN_DAYS"
+check "web.conf roundtrip max" '8' "$FAIL_MAX"
+check "web.conf roundtrip lock" '120' "$FAIL_LOCK"
+# 合法内存值写入后回读一致，write_web_conf 返回 0
+check_true "write web.conf with valid memory values" write_web_conf
+printf 'WEBUI_LISTEN=999.0.0.1\nWEBUI_PORT=99999\nSESS_TTL=5\n' > "$WEB_CONF"
+load_web_conf
+check "bad listen falls back default" '127.0.0.1' "$WEBUI_LISTEN"
+check "default port def is 8888" '8888' "$WEBUI_PORT_DEF"
+check "bad port falls back default" '8888' "$WEBUI_PORT"
+check "bad sess falls back default" '3600' "$SESS_TTL"
+printf 'SESS_TTL=604800\n' > "$WEB_CONF"
+load_web_conf
+check "one week sess accepted" '604800' "$SESS_TTL"
+printf 'SESS_TTL=604801\n' > "$WEB_CONF"
+load_web_conf
+check "over one week sess falls back" '3600' "$SESS_TTL"
+# 前导零数字键回退默认值
+printf 'SESS_TTL=03600\nWEBUI_PORT=05555\nFAIL_LOCK=080\nTOKEN_DAYS=08\nFAIL_MAX=05\n' > "$WEB_CONF"
+load_web_conf
+check "leading-zero sess falls back" '3600' "$SESS_TTL"
+check "leading-zero port falls back" '8888' "$WEBUI_PORT"
+check "leading-zero lock falls back" '300' "$FAIL_LOCK"
+check "leading-zero days falls back" '30' "$TOKEN_DAYS"
+check "leading-zero max falls back" '5' "$FAIL_MAX"
+rm -f "$WEB_CONF"
+WEB_CONF=$WC_BAK
+load_web_conf
+
 printf 'PASS %s / FAIL %s\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
