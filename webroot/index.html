@@ -214,6 +214,36 @@
         .modal-hd { padding: 16px; border-bottom: 1px solid var(--line); font-weight: 500; font-size: 14px; }
         .modal-bd { padding: 16px; overflow-y: auto; flex: 1; }
         .modal-ft { padding: 12px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; }
+        /* 节日祝福弹窗：海报定稿（瑞士纸刊网格 + 朱砂刊头 + 中英双语题字） */
+        #modal-festival { background: rgba(28,27,25,0.42); }
+        #modal-festival .festival-box { width: 86%; max-width: 340px; padding: 0; position: relative; background: #f6f4ef; color: #1c1b19; border-radius: 4px; border: 1px solid #dedad0; border-top: 4px solid #d9342b; box-shadow: 0 24px 50px rgba(0,0,0,0.2), 0 2px 6px rgba(0,0,0,0.08); overflow: hidden; }
+        #modal-festival .festival-viewport { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+        #modal-festival .festival-bd { text-align: left; padding: 22px 26px 16px; }
+        #modal-festival .fest-art-poster { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 18px; }
+        #modal-festival .fest-art-poster::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #d8d3c8; transform-origin: left center; animation: fest-line-in 0.65s cubic-bezier(0.2,0.8,0.2,1) 0.2s both; }
+        #modal-festival .fest-year-num { font-size: clamp(64px, 23vw, 88px); font-weight: 800; line-height: 0.88; letter-spacing: -3px; white-space: nowrap; color: #1c1b19; font-family: -apple-system, "Segoe UI", sans-serif; animation: fest-rise-in 0.55s cubic-bezier(0.2,0.8,0.2,1) both; }
+        #modal-festival .fest-seal { flex-shrink: 0; width: 42px; height: 42px; margin-bottom: 2px; border-radius: 3px; background: #d9342b; color: #fffaf2; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 2px rgba(255,250,242,0.38); animation: fest-stamp-in 0.45s cubic-bezier(0.2,0.9,0.3,1.2) 0.38s both; }
+        #modal-festival .fest-seal-char { font-style: normal; font-size: 23px; font-weight: 800; line-height: 1; }
+        #modal-festival .festival-title { font-size: 26px; font-weight: 800; letter-spacing: 2px; line-height: 1.25; color: #1c1b19; margin-bottom: 4px; animation: fest-rise-in 0.5s ease-out 0.12s both; }
+        #modal-festival .festival-en { display: block; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 17px; letter-spacing: 0.4px; line-height: 1.35; color: #c92d24; margin-bottom: 12px; animation: fest-rise-in 0.5s ease-out 0.18s both; }
+        html[lang="en"] #modal-festival .festival-en { display: none; }
+        #modal-festival .festival-msg { font-size: 15px; color: #45413b; line-height: 1.75; animation: fest-rise-in 0.5s ease-out 0.26s both; }
+        #modal-festival .festival-ft { display: block; padding: 0 26px 20px; }
+        #modal-festival .festival-ft .btn { display: flex; width: 100%; min-height: 42px; padding: 0 16px; border-radius: 3px; background: #ffffff; color: #1c1b19; border: 1px solid #d8d3c8; justify-content: center; align-items: center; font-family: inherit; font-weight: 600; font-size: 13px; letter-spacing: 3px; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+        #modal-festival .festival-ft .btn:hover { background: #faf8f4; border-color: #d9342b; color: #c92d24; }
+        #modal-festival .festival-ft .btn:focus-visible { outline: 2px solid #d9342b; outline-offset: 2px; }
+
+        @media (max-width: 380px) {
+            #modal-festival .festival-bd { padding: 18px 20px 14px; }
+            #modal-festival .festival-ft { padding: 0 20px 18px; }
+        }
+
+        @keyframes fest-rise-in { 0% { transform: translateY(14px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+        @keyframes fest-line-in { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+        @keyframes fest-stamp-in { 0% { transform: scale(1.7) rotate(-22deg); opacity: 0; } 70% { transform: scale(0.95) rotate(-7deg); opacity: 1; } 100% { transform: scale(1) rotate(-8deg); opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+            .festival-box, .festival-box * { animation: none !important; transition: none !important; }
+        }
         .cfg-modal { width: 92%; max-width: 560px; height: 78vh; }
         .cfg-modal .modal-bd { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
         .cfg-pick-modal .modal-bd { padding: 0; overflow-y: auto; }
@@ -1076,6 +1106,22 @@
         </div>
     </div>
 
+    <div class="modal" id="modal-festival">
+        <div class="modal-box festival-box" role="dialog" aria-modal="true" aria-labelledby="festival-title">
+            <div class="festival-viewport">
+                <div class="festival-bd">
+                    <div class="fest-art-poster" aria-hidden="true"><span class="fest-year-num">2027</span><span class="fest-seal"><i class="fest-seal-char">新</i></span></div>
+                    <div class="festival-title" id="festival-title"></div>
+                    <div class="festival-en" id="festival-en" aria-hidden="true">Happy New Year</div>
+                    <div class="festival-msg" id="festival-msg"></div>
+                </div>
+                <div class="festival-ft">
+                    <button class="btn" type="button" onclick="closeFestivalModal()" data-i18n="festival.close">收下祝福</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="toast" id="toast"></div>
 
     <div class="modal" id="modal-force-pw">
@@ -1537,7 +1583,10 @@
                 'err.notLoggedIn': '未登录', 'err.timeoutBackend': '请求超时（后端无响应）',
                 'dbg.noApi': '未检测到可用的 root 管理器 API\n\n请在 KernelSU / APatch 管理器中打开此页面\nMagisk 可能不支持模块 WebUI，请使用KsuWebUI软件管理',
                 'dbg.noDir': '无法确定模块目录（缺少 moduleInfo 且未在 /data/adb/modules 下找到 action.sh）。\n请在 KernelSU 管理器中打开此页面。',
-                'theme.dark': '主题：深色', 'theme.light': '主题：浅色', 'theme.auto': '主题：跟随设备'
+                'theme.dark': '主题：深色', 'theme.light': '主题：浅色', 'theme.auto': '主题：跟随设备',
+                'festival.newyearTitle': '新年快乐', 'festival.newyearMsg': '{year} 年到啦，愿新一年的你顺顺利利',
+                'festival.springTitle': '新春快乐', 'festival.springMsg': '{year} 新春，愿您阖家安康、万事顺遂',
+                'festival.close': '收下祝福'
             },
             en: {
                 'lang.switched': 'Language switched to English',
@@ -1773,7 +1822,10 @@
                 'dbg.noApi': 'No root manager JS API detected\n\nOpen this page from KernelSU / APatch\nMagisk may not support module WebUI — use KsuWebUI instead',
                 'dbg.noDir': 'Cannot locate the module directory (no moduleInfo and action.sh not found under /data/adb/modules).\nOpen this page from the KernelSU manager.',
                 'theme.dark': 'Theme: Dark', 'theme.light': 'Theme: Light',
-                'theme.auto': 'Theme: Follow system'
+                'theme.auto': 'Theme: Follow system',
+                'festival.newyearTitle': 'Happy New Year', 'festival.newyearMsg': 'Welcome to {year}, wishing you a smooth year ahead',
+                'festival.springTitle': 'Happy Lunar New Year', 'festival.springMsg': 'May you and your family enjoy good health and all the best in {year}',
+                'festival.close': 'Accept Blessings'
             }
         };
 
@@ -2100,6 +2152,7 @@
             // 状态页首屏优先，配置页数据等首屏出帧后再预热
             await loadStatus(true);
             preloadConfigAfterPaint();
+            maybeShowFestival();
         }
 
         async function httpLogin() {
@@ -2814,6 +2867,8 @@
             if (typeof pickMode !== 'undefined' && document.getElementById('modal-wifi-pick').classList.contains('show')) {
                 document.getElementById('wifi-pick-title').textContent = pickTitle(pickMode);
             }
+            // 节日祝福弹窗打开中：切换语言时刷新标题与祝福语
+            if (activeFestival) paintFestivalModal(activeFestival);
             // 确认弹窗打开中：按 delete/clear/cfgUnsaved/binDownload 语义重刷文案
             if (document.getElementById('modal-confirm').classList.contains('show')) {
                 if (confirmKind === 'clear' && currentLogName) {
@@ -4048,6 +4103,58 @@
         function hideAnyModal(id) {
             document.getElementById(id).classList.remove('show');
             if (!anyModalOpen()) document.body.classList.remove('modal-open');
+        }
+
+        // —— 节日祝福弹窗：元旦 1/1~1/3，春节 除夕~初三；窗口内首次打开弹一次，关闭后本节日不再弹 ——
+        const FESTIVAL_SEEN_KEY = 'svcbox_festival_seen_v1';
+        const MS_PER_DAY = 86400000;
+        // 春节（正月初一）年度表：农历无法纯前端推算，按年硬编码，新增年份在此补一行
+        const SPRING_FESTIVAL_DAYS = { 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03', 2031: '01-23' };
+        // activeFestival 非空当且仅当弹窗打开中（仅在 maybeShowFestival 写入、closeFestivalModal 清空）
+        let activeFestival = null;
+
+        function findFestivalForDate(d) {
+            const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+            if (m === 1 && day <= 3) return { id: 'newyear-' + y, kind: 'newyear', year: y };
+            const cny = SPRING_FESTIVAL_DAYS[y];
+            if (!cny) return null;
+            const [cm, cd] = cny.split('-').map(Number);
+            const dayOffsetFromCny = Math.round((new Date(y, m - 1, day) - new Date(y, cm - 1, cd)) / MS_PER_DAY);
+            if (dayOffsetFromCny < -1 || dayOffsetFromCny > 2) return null;
+            return { id: 'spring-' + y, kind: 'spring', year: y };
+        }
+        function isFestivalSeen(id) {
+            try {
+                const arr = JSON.parse(localStorage.getItem(FESTIVAL_SEEN_KEY) || '[]');
+                return Array.isArray(arr) && arr.indexOf(id) >= 0;
+            } catch (e) { return false; }
+        }
+        function markFestivalSeen(id) {
+            try {
+                let arr = JSON.parse(localStorage.getItem(FESTIVAL_SEEN_KEY) || '[]');
+                if (!Array.isArray(arr)) arr = [];
+                if (arr.indexOf(id) < 0) { arr.push(id); localStorage.setItem(FESTIVAL_SEEN_KEY, JSON.stringify(arr)); }
+            } catch (e) { /* 存储不可用时刷新后会再次弹出 */ }
+        }
+        function paintFestivalModal(festival) {
+            const spring = festival.kind === 'spring';
+            document.getElementById('festival-title').textContent = t(spring ? 'festival.springTitle' : 'festival.newyearTitle');
+            document.getElementById('festival-msg').textContent = t(spring ? 'festival.springMsg' : 'festival.newyearMsg', { year: festival.year });
+            document.getElementById('festival-en').textContent = spring ? 'Happy Lunar New Year' : 'Happy New Year';
+            document.querySelector('#modal-festival .fest-year-num').textContent = festival.year;
+            document.querySelector('#modal-festival .fest-seal-char').textContent = spring ? '春' : '新';
+        }
+        function maybeShowFestival(now) {
+            const festival = findFestivalForDate(now || new Date());
+            if (!festival || isFestivalSeen(festival.id) || anyModalOpen()) return;
+            activeFestival = festival;
+            paintFestivalModal(festival);
+            showAnyModal('modal-festival');
+        }
+        function closeFestivalModal() {
+            if (activeFestival) markFestivalSeen(activeFestival.id);
+            activeFestival = null;
+            hideAnyModal('modal-festival');
         }
 
         // 自定义下拉选择：拦截原生选择面板，改用页面统一样式的选项弹窗
@@ -6100,6 +6207,7 @@
             // 状态页首屏优先，配置页数据等首屏出帧后再预热
             await loadStatus(true);
             preloadConfigAfterPaint();
+            maybeShowFestival();
         }
         init();
     </script>
