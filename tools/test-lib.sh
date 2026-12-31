@@ -847,15 +847,19 @@ check_true "runtime remove logged" grep -q '已删除运行环境' "$LOG_DIR/bin
 check_true "runtime command remove logged" grep -q '已删除命令' "$LOG_DIR/bindl.log"
 check_true "service remove logged" grep -q '已删除服务目录' "$LOG_DIR/bindl.log"
 
-# ---------- 二进制服务 PATH 注入（Termux 不注入运行环境目录） ----------
+# ---------- 二进制服务 PATH/CA 注入（Termux 不注入运行环境目录） ----------
 _ls_saved=""
 _start_svc() { _ls_saved=$4; }
 start_svc() { _start_svc "$@"; }
 _termux_user_args() { :; }
 termux_user_args() { _termux_user_args "$@"; }
 SERVER_DIR="/svcbin-test"
+android_ca_dir() { return 1; }
 launch_svc binary demo 'echo hi'
 check "binary service PATH injected" 'export PATH="/svcbin-test/bin:$PATH"; echo hi' "$_ls_saved"
+android_ca_dir() { printf '%s\n' '/apex/com.android.conscrypt/cacerts'; }
+launch_svc binary demo 'echo hi'
+check "binary service CA injected" 'export SSL_CERT_DIR=/apex/com.android.conscrypt/cacerts; export PATH="/svcbin-test/bin:$PATH"; echo hi' "$_ls_saved"
 launch_svc termux demo 'echo hi'
 case "$_ls_saved" in
 *'/svcbin-test/bin'*) check "termux service no runtime PATH" 'without runtime path' "$_ls_saved" ;;

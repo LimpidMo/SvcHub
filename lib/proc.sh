@@ -181,11 +181,23 @@ summary_print_services() {
 	}'
 }
 
+# 选 Android 系统 CA 目录：14+ 在 conscrypt APEX，旧版在 system；都不存在时失败。
+android_ca_dir() {
+	local d
+	for d in /apex/com.android.conscrypt/cacerts /system/etc/security/cacerts; do
+		if [ -d "$d" ]; then
+			printf '%s\n' "$d"
+			return 0
+		fi
+	done
+	return 1
+}
+
 # 按服务类型启动：$1=kind(termux|binary) $2=名称 $3=命令文本。
 # 统一启动收口（巡检/Wi-Fi/WebUI）：termux 默认以完整 Termux 用户身份运行，命中 termux_root_names 名单则
 # 不注入 su 参数改以 root 运行（工作目录与 TERMUX_ENV 不变）；cmd 库存字面 \n，执行前还原为真换行。
 launch_svc() {
-	local cmdtext=$3 bindir
+	local cmdtext=$3 bindir ca_dir
 	case "$cmdtext" in *\\*) cmdtext=$(printf '%s' "$cmdtext" | dec_js) ;; esac
 	case "$1" in
 		termux)
@@ -197,7 +209,13 @@ launch_svc() {
 			;;
 		binary)
 			bindir=$(cd "$SERVER_DIR" 2>/dev/null && pwd) || bindir="$SERVER_DIR"
-			start_svc "$2" "$SERVER_DIR" "" "export PATH=\"$bindir/bin:\$PATH\"; $cmdtext"
+			# 系统 CA 目录存在才注入，服务自带 export 可覆盖
+			ca_dir=$(android_ca_dir 2>/dev/null)
+			if [ -n "$ca_dir" ]; then
+				start_svc "$2" "$SERVER_DIR" "" "export SSL_CERT_DIR=$ca_dir; export PATH=\"$bindir/bin:\$PATH\"; $cmdtext"
+			else
+				start_svc "$2" "$SERVER_DIR" "" "export PATH=\"$bindir/bin:\$PATH\"; $cmdtext"
+			fi
 			;;
 	esac
 }
