@@ -6,8 +6,8 @@ UI_LANG="zh"
 # 按位代入 %s 占位：awk 逐段替换，值含 % 不当格式符；无占位时原样返回
 ui_fill() {
 	[ "$#" -gt 1 ] || { printf '%s' "$1"; return 0; }
-	printf '%s\n' "$1" | awk -v a="$2" -v b="${3-}" -v c="${4-}" -v d="${5-}" '{
-		sub(/%s/, a); sub(/%s/, b); sub(/%s/, c); sub(/%s/, d); print }'
+	printf '%s\n' "$1" | awk -v a="$2" -v b="${3-}" -v c="${4-}" -v d="${5-}" -v e="${6-}" '{
+		sub(/%s/, a); sub(/%s/, b); sub(/%s/, c); sub(/%s/, d); sub(/%s/, e); print }'
 }
 
 # 取当前语言文案：$1=中文原文（%s 为占位），其余参数按位代入（不经 printf 格式串，值含 % 安全）。
@@ -25,7 +25,7 @@ ui_msg() {
 	'系统启动完成') printf 'System boot completed' ;;
 	'设备解锁，服务存储可访问') printf 'Device unlocked, service storage accessible' ;;
 	'su 就绪：%s，开始巡检') printf 'su ready: %s, patrolling' "$1" ;;
-	'等待系统启动/解锁/su 超时(300s)，继续巡检 (boot=%s anim=%s ce=%s su=%s)') printf 'Boot wait timed out (300s), patrolling anyway (boot=%s anim=%s ce=%s su=%s)' "$1" "$2" "$3" "$4" ;;
+	'等待系统启动/解锁/su 超时(%ss)，继续巡检 (boot=%s anim=%s ce=%s su=%s)') printf 'Boot wait timed out (%ss), patrolling anyway (boot=%s anim=%s ce=%s su=%s)' "$1" "$2" "$3" "$4" "$5" ;;
 	'巡检完成') printf 'Patrol complete' ;;
 	'巡检开始 开机启动') printf 'Patrol start: boot' ;;
 	'巡检开始 启停功能策略') printf 'Patrol start: start/stop policy' ;;

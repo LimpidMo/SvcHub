@@ -1,16 +1,22 @@
 #!/system/bin/sh
 # SvcHub 保活守护：单实例、按 interval 巡检、主 shell 内直接启动/停止、disable 时收尾退出。
-MODDIR=${0%/*}
-[ -n "$MODDIR" ] && [ -d "$MODDIR" ] || exit 1
-. "$MODDIR/lib.sh" 2>/dev/null || exit 1
+# 测试 source 时只定义函数不执行主流程（SVCHUB_SUPERVISOR_LIB=1）
+if [ "${SVCHUB_SUPERVISOR_LIB:-0}" != "1" ]; then
+	MODDIR=${0%/*}
+	[ -n "$MODDIR" ] && [ -d "$MODDIR" ] || exit 1
+	. "$MODDIR/lib.sh" 2>/dev/null || exit 1
 
-# 单实例（supervisor 自身防重复）
-if old=$(pidfile_alive "$SPPID" 2>/dev/null); then
-	sup_log "$(ui_msg 'supervisor 已在运行 (old=%s)，退出' "$old")"
-	exit 0
+	# 单实例（supervisor 自身防重复）
+	if old=$(pidfile_alive "$SPPID" 2>/dev/null); then
+		sup_log "$(ui_msg 'supervisor 已在运行 (old=%s)，退出' "$old")"
+		exit 0
+	fi
+	echo "$$" > "$SPPID"
+	sup_log "$(ui_msg 'supervisor 启动 pid=%s' "$$")"
 fi
-echo "$$" > "$SPPID"
-sup_log "$(ui_msg 'supervisor 启动 pid=%s' "$$")"
+
+# 启动等待上限（秒）：等系统启动/解锁/su 共用预算，超时后继续巡检
+BOOT_WAIT_MAX=300
 
 # 分三阶段等待，全部就绪后才进行首次巡检：
 # 阶段一（系统启动）：sys.boot_completed=1 且开机动画结束（init.svc.bootanim=stopped）
@@ -18,12 +24,12 @@ sup_log "$(ui_msg 'supervisor 启动 pid=%s' "$$")"
 # 阶段三（su 就绪）：su 二进制已挂载可用（KernelSU/Magisk/APatch 启动后期才提供）
 # 联调跳过：SVCHUB_MOCK=1 时（仅在开发调式沙盒时有效）
 wait_boot_stages() {
-	local i=0 stage=1 boot_done= anim_done= ce_ready= su_state su_bin
+	local i=0 stage=1 boot_done= anim_done= ce_state= su_state su_bin
 	if [ "$SVCHUB_MOCK" = "1" ]; then
 		sup_log "$(ui_msg 'mock 环境，跳过启动等待，直接巡检')"
 		return 0
 	fi
-	while [ "$i" -lt 300 ]; do
+	while [ "$i" -lt "$BOOT_WAIT_MAX" ]; do
 		if [ "$stage" -eq 1 ]; then
 			boot_done=$(getprop sys.boot_completed 2>/dev/null)
 			anim_done=$(getprop init.svc.bootanim 2>/dev/null)
@@ -33,9 +39,12 @@ wait_boot_stages() {
 				stage=2
 			fi
 		elif [ "$stage" -eq 2 ]; then
-			ce_ready=$(getprop sys.user.0.ce_available 2>/dev/null)
-			# /data/media/0 是 CE 存储，必须解锁后才能读取；仅判断 -d 不够，需判断可读
-			if [ "$ce_ready" = "true" ] || [ -z "$ce_ready" ] || ls /data/media/0 >/dev/null 2>&1; then
+			ce_state=$(getprop sys.user.0.ce_available 2>/dev/null)
+			[ -n "$LOAD_CFG_DONE" ] || load_cfg_sh
+			# 只认服务目录真实可读（ce_available 仅记日志，空串/提前为 true 都不作放行依据）
+			# 服务目录尚不存在时尝试创建，创建成功即证明 CE 存储已解锁
+			if ls "$SERVER_DIR" >/dev/null 2>&1 ||
+				{ [ ! -e "$SERVER_DIR" ] && mkdir -p "$SERVER_DIR" 2>/dev/null; }; then
 				sup_log "$(ui_msg '设备解锁，服务存储可访问')"
 				stage=3
 			fi
@@ -48,9 +57,9 @@ wait_boot_stages() {
 		sleep 1
 		i=$((i + 1))
 	done
-	if [ "$i" -ge 300 ]; then
+	if [ "$i" -ge "$BOOT_WAIT_MAX" ]; then
 		if get_su_bin >/dev/null 2>&1; then su_state=yes; else su_state=no; fi
-		sup_log "$(ui_msg '等待系统启动/解锁/su 超时(300s)，继续巡检 (boot=%s anim=%s ce=%s su=%s)' "$boot_done" "$anim_done" "$ce_ready" "$su_state")"
+		sup_log "$(ui_msg '等待系统启动/解锁/su 超时(%ss)，继续巡检 (boot=%s anim=%s ce=%s su=%s)' "$BOOT_WAIT_MAX" "$boot_done" "$anim_done" "$ce_state" "$su_state")"
 	fi
 }
 
@@ -236,6 +245,8 @@ slice_tick() {
 
 	return 0
 }
+
+[ "${SVCHUB_SUPERVISOR_LIB:-0}" = "1" ] && return 0 2>/dev/null || true
 
 wait_boot_stages
 

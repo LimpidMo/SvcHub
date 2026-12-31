@@ -10,6 +10,7 @@ trap 'rm -rf "$TMP"' EXIT INT TERM
 mkdir -p "$TMP/config" "$TMP/files/home" "$TMP/files/usr"
 cp "$ROOT/lib.sh" "$TMP/lib.sh"
 cp "$ROOT/updater.sh" "$TMP/updater.sh"
+cp "$ROOT/supervisor.sh" "$TMP/supervisor.sh"
 cp -R "$ROOT/lib" "$TMP/lib"
 MODDIR="$TMP"
 SVCHUB_MOCK=1
@@ -912,6 +913,61 @@ check "leading-zero max falls back" '5' "$FAIL_MAX"
 rm -f "$WEB_CONF"
 WEB_CONF=$WC_BAK
 load_web_conf
+
+# ---------- supervisor 启动等待：未解锁不得误判；等不到解锁仍按原逻辑超时继续 ----------
+# 场景：ce_available 提前为 true 但服务目录不可读，第 3 次休眠后目录才可读
+SVCHUB_SUPERVISOR_LIB=1 . "$TMP/supervisor.sh" || check "source supervisor.sh" 0 1
+SUPLOG="$TMP/sup.log"
+mkdir -p "$TMP/sup/srv"
+printf 'server_dir=%s\n' "$TMP/sup/srv" > "$SETTING_FILE"
+LOAD_CFG_DONE=""
+SUP_TICK=0; SUP_CE=1; SUP_UNLOCKED=0; SUP_UNLOCK_AT=3
+getprop() {
+	case "$1" in
+	sys.boot_completed) echo 1 ;;
+	init.svc.bootanim) echo stopped ;;
+	sys.user.0.ce_available) [ "$SUP_CE" = 1 ] && echo true ;;
+	esac
+}
+get_su_bin() { echo /system/bin/su; }
+sup_log() { printf '%s\n' "$*" >> "$SUPLOG"; }
+sleep() {
+	SUP_TICK=$((SUP_TICK + 1))
+	if [ "$SUP_TICK" -eq "$SUP_UNLOCK_AT" ]; then
+		SUP_CE=1; SUP_UNLOCKED=1
+		printf 'UNLOCKED\n' >> "$SUPLOG"
+	fi
+	return 0
+}
+# 模拟服务目录：解锁前不可读，解锁后可读；其他路径走真实 ls
+ls() {
+	if [ "$1" = "$TMP/sup/srv" ]; then
+		[ "$SUP_UNLOCKED" = 1 ]
+		return
+	fi
+	command ls "$@"
+}
+: > "$SUPLOG"
+SUP_SAVED_MOCK=$SVCHUB_MOCK
+SVCHUB_MOCK=0
+wait_boot_stages
+unlock_line=$(grep -n '设备解锁' "$SUPLOG" | head -n 1 | cut -d: -f1)
+marker_line=$(grep -n '^UNLOCKED$' "$SUPLOG" | head -n 1 | cut -d: -f1)
+if [ -n "$unlock_line" ] && [ -n "$marker_line" ] && [ "$unlock_line" -gt "$marker_line" ]; then
+	unlock_state=after
+else
+	unlock_state="before/missing(unlock=${unlock_line:-none},marker=${marker_line:-none})"
+fi
+check "supervisor unlock log only after real unlock" after "$unlock_state"
+check "supervisor no timeout when unlock within budget" '' "$(grep '超时' "$SUPLOG")"
+
+# 场景：一直不解锁 → 300 次后按原逻辑输出超时日志并继续巡检，且不输出“设备解锁”
+SUP_TICK=0; SUP_CE=0; SUP_UNLOCKED=0; SUP_UNLOCK_AT=999
+: > "$SUPLOG"
+wait_boot_stages
+SVCHUB_MOCK=$SUP_SAVED_MOCK
+check "supervisor timeout continue when never unlocked" 1 "$(grep -c '超时' "$SUPLOG")"
+check "supervisor no unlock log when locked out" '' "$(grep '设备解锁' "$SUPLOG")"
 
 printf 'PASS %s / FAIL %s\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
