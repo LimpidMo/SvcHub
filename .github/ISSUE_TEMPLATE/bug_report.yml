@@ -1,0 +1,113 @@
+name: "问题反馈 / Bug report"
+description: "使用的过程中遇到了什么问题，欢迎反馈 / What went wrong during use? Feedback welcome."
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！信息越完整，定位越快。可使用中文或 English 填写。
+        Thanks for reporting! The more detail you provide, the faster it can be fixed.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: "问题描述 / What happened"
+      description: "实际发生了什么？你期望的结果是什么？/ What happened, and what did you expect?"
+      placeholder: |
+        实际：重启后服务没有自动启动，状态页一直显示「已停止」
+        期望：开机解锁后服务自动启动
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "复现步骤 / Steps to reproduce"
+      description: "按实际操作顺序填写，能稳定复现即可（偶发性的可简短说明）。/ List the steps in order (Occasional brief explanation)."
+      placeholder: |
+        1. 打开...
+        2. 点击...
+        3. 出现...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "日志 / Logs"
+      description: "WebUI 里点「日志」按钮查看，或读取 /data/adb/modules/SvcHub/log/。/ Open via the Logs button on the status page, or read from /data/adb/modules/SvcHub/log/"
+      render: shell
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: "涉及功能 / Area"
+      description: "选最接近的一项 / Pick the closest one"
+      options:
+        - "服务启停（开机自启、保活、启停策略）/ Service start-stop"
+        - "服务配置（Termux / 二进制）/ Service configuration"
+        - "资源下载与更新 / Resource download & update"
+        - "外部访问与 WebUI / External access & WebUI"
+        - "安装/卸载 / Install & uninstall"
+        - "其他 / Other"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: channel
+    attributes:
+      label: "操作通道 / Access channel"
+      description: "你在哪里或哪个入口进行的操作 / Where or at which entrance did you perform the operation"
+      options:
+        - "管理器内 WebUI / WebUI inside the root manager"
+        - "外部访问（浏览器）/ External access (browser)"
+        - "命令行 / Command line"
+        - "不确定 / Not sure"
+
+  - type: input
+    id: version
+    attributes:
+      label: "SvcHub 版本 / SvcHub version"
+      description: "请填具体版本号，勿填「最新」；建议先更新到最新版本 / Use a concrete version, not \"latest\""
+      placeholder: "1.6.0"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: "设备与系统版本 / Device & Android version"
+      placeholder: "小米 14，Android 14（HyperOS 2.0）/ Pixel 8, Android 15"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: root
+    attributes:
+      label: "Root 方案 / Root solution"
+      options:
+        - KernelSU
+        - Magisk
+        - APatch
+        - "其他 / Other"
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: "补充信息 / Screenshots & extra"
+      description: "可拖入截图、录屏，其他有助于排查的信息或解决方案等 / Drag in screenshots, recordings, anything else useful or Solution"
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: "提交前确认 / Before submitting"
+      options:
+        - label: "我已更新到最新版本，问题仍然存在 / I'm on the latest version and the issue persists"
+          required: true
+        - label: "我已搜索现有 issues（含已关闭），没有重复报告 / I've searched existing issues (including closed) and found no duplicate"
+          required: true
+        - label: "日志中的密码、Token 已脱敏 / Passwords and tokens are redacted"
+          required: true
