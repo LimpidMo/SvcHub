@@ -28,5 +28,15 @@
     "asset": "ffprobe-{ver}-linux-arm-64.zip",
     "mode": "unzip",
     "bins": ["ffprobe"]
+  },
+  {
+    "name": "python",
+    "author": "daylight-00",
+    "desc": "Android 原生 CPython 3.14 运行时，支持 Android 7.0+",
+    "source": "github",
+    "repo": "daylight-00/python-build-standalone-android",
+    "asset": "cpython-3.14.{*}+{tag}-aarch64-linux-android-upstream-install_only_stripped.tar.gz",
+    "mode": "unzip",
+    "bins": ["bin/python3", "bin/python", "bin/python3.14", "bin/python3.14-config", "bin/pip3", "bin/pip", "bin/pip3.14"]
   }
 ]

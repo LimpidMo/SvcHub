@@ -74,8 +74,6 @@
 
 ## Documentation
 
-Full user guide and development docs: [https://limpidmo.github.io/SvcHub](https://limpidmo.github.io/SvcHub).
-
 - [Docs Home](https://limpidmo.github.io/SvcHub/en/) gives an overview and links to every page.
 - [Introduction](https://limpidmo.github.io/SvcHub/en/guide/) explains the module's scope and core concepts.
 - [Start/Stop Services](https://limpidmo.github.io/SvcHub/en/guide/features) covers scheduled, screen and Wi-Fi control, plus priority.

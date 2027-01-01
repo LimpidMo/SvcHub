@@ -12,7 +12,7 @@
     - `--port`、`--data` 等参数并非对所有服务有效。具体查看对应项目文档。
     - 端口字段仅用于标识。实际监听端口由服务自身配置决定，并非所有端口都是 Web 页。
 - **补充说明**
-    - 部分服务需要 DNS 解析，安装 SvcHub 时按需挂载开启。若需 SSL 证书，可安装 Termux 的 CA 证书：`pkg update && pkg install ca-certificates -y`，并在服务命令前加 `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem`。也可自行获取可信证书。
+    - 部分服务需要 DNS 解析，安装 SvcHub 时按需挂载开启。二进制服务已默认使用系统内置 CA 证书；若仍遇到证书校验失败，可安装 Termux 的 CA 证书作为备选：`pkg update && pkg install ca-certificates -y`，并在服务命令前加 `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem`。也可自行获取可信证书。
     - 部分服务配置可能会随版本更新而改变，配置因此可能会有时效性、兼容性问题，以对应项目实际情况为准，本文为基础配置仅作参考。
 - 下载文件前往对应仓库的 Releases 中下载
 - 若觉得服务好用，可以为对应仓库点 Star，支持作者继续发版
@@ -41,6 +41,7 @@ export HOME=$PWD
 export XDG_CONFIG_HOME=$PWD/.config
 export XDG_DATA_HOME=$PWD/.local/share
 export XDG_CACHE_HOME=$PWD/.cache
+# 取消该环境变量则由程序生成 key，自行查看运行日志获取
 export MAGPIE_WEB_KEY="你的16位网页登录长密码"
 # 手动下载 bun 时取消下行注释
 #chmod +x ./bun
@@ -48,17 +49,40 @@ export MAGPIE_WEB_KEY="你的16位网页登录长密码"
 ./magpie-cli-android-arm64 web --no-open
 ```
 
+### moepie 本地 AI 网关
+
+- **介绍**：[yetone/magpie](https://github.com/yetone/magpie) 的维护分支，去掉默认内置推广，使用猫派图标，加入便携数据目录，兼容 magpie 插件生态
+- **下载**：[lingqiqi5211/moepie](https://github.com/lingqiqi5211/moepie) 的 Releases，下载 `moepie-cli-android-arm64`，无需解压
+  - 插件运行在 Bun 上，可在资源下载页「运行环境」安装
+- **名称**：`moepie`
+- **端口**：`3430`
+- **服务命令**：
+
+```shell
+# 默认使用资源下载页安装的 bun（位于服务目录 bin 下）
+export MAGPIE_BUN="$PWD/bin/bun"
+cd moepie
+chmod +x ./moepie-cli-android-arm64
+# 设置环境变量（把配置写到当前目录下的）
+export HOME=$PWD
+export XDG_CONFIG_HOME=$PWD/.config
+export XDG_DATA_HOME=$PWD/.local/share
+export XDG_CACHE_HOME=$PWD/.cache
+# 取消该环境变量则由程序生成 key，自行查看运行日志获取
+export MAGPIE_WEB_KEY="你的16位网页登录长密码"
+# 若需局域网使用加 --lan 参数并自行配置证书
+./moepie-cli-android-arm64 web --no-open
+```
+
 ### WorkBuddy2API 网关面板
 
 - **介绍**：把 WorkBuddy 账号提供的 AI 服务包装为 OpenAI 兼容 API 的多账号网关，自带 Web 管理面板
-- **下载**：[linguo2625469/workbuddy2api-panel 已停更](https://github.com/linguo2625469/workbuddy2api-panel) 或使用其Fork下游[misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel)，下载最新 `wb2api-panel-X.X.X-linux-arm64.tar.gz`（内含 `wb2api` 二进制与 `config.example.json`）
+- **下载**：[misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel)，下载最新 `wb2api-panel-X.X.X-linux-arm64.tar.gz`（内含 `wb2api` 二进制与 `config.example.json`）
 - **名称**：`wb2api`
 - **端口**：`7863`
 - **服务命令**：
 
 ```shell
-# 使用 Termux 的CA证书解决登录问题
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 cd wb2api
 chmod +x ./wb2api
 ./wb2api
@@ -86,6 +110,22 @@ chmod +x ./mihomo
 ./mihomo -d ./ 
 # 亦可使用 -f 指定配置文件
 # mihomo -f config.yaml
+```
+
+### Sing-box 代理内核
+
+- **介绍**：高性能通用代理内核，支持多种协议与规则路由，配置文件驱动
+- **下载**：[SagerNet/sing-box](https://github.com/SagerNet/sing-box)，下载最新 `sing-box-X.X.X-android-arm64.tar.gz`
+- **名称**：`sing-box`
+- **端口**：`9090`（以配置文件 dashboard 端口为准）
+- **服务命令**：
+
+```shell
+cd sing-box
+chmod +x ./sing-box
+# 先把配置文件放到当前目录 config.json，可先校验语法
+# ./sing-box check -c config.json
+./sing-box run -c config.json
 ```
 
 ### EasyTier 异地组网
@@ -412,6 +452,21 @@ esac
 
 
 
+### Cloudflared 内网穿透
+
+- **介绍**：Cloudflare Tunnel 客户端，无需公网 IP 即可把本机服务端口暴露到公网
+- **下载**：[cloudflare/cloudflared](https://github.com/cloudflare/cloudflared) 的 Releases，下载 `cloudflared-linux-arm64`，无需解压
+- **名称**：`cloudflared`
+- **端口**：留空
+- **服务命令**：
+
+```shell
+cd cloudflared
+chmod +x ./cloudflared-linux-arm64
+# 在 cloudflared 文件夹创建 token.txt 并填入你的 token
+./cloudflared-linux-arm64 tunnel run --protocol http2 --token-file ./token.txt
+```
+
 ### DDNS-Go 动态域名
 
 - **介绍**：自动把动态公网 IP 更新到域名解析记录，支持阿里云、腾讯云、Cloudflare 等多家服务商
@@ -549,8 +604,6 @@ password = "password"
 - **服务命令**：  
 
 ```shell
-# 若无法检查更新，可尝试使用 Termux 的CA证书
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 # 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留
 export PATH=$PWD
 cd stash
@@ -587,8 +640,6 @@ chmod +x ./memos
 - **服务命令**：
 
 ```shell
-# 使用 Termux 的CA证书解决备份、更新检查等问题
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 cd fast-note-sync-service
 chmod +x ./fast-note-sync-service
 ./fast-note-sync-service run

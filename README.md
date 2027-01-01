@@ -58,7 +58,7 @@
 - **WebUI**：中英双语界面，统一管理服务启停、配置管理及文件编辑、查看服务日志及占用、开机命令及测试命令等；网页访问支持 PWA 安装至桌面
 - **两类服务**：支持 **Termux 服务** 与 **二进制服务** 的启动配置及收尾命令管理。Termux 服务无需软件挂后台，可以 root 执行
 - **多种启停策略**：支持定时窗口启停、亮屏启停、Wi-Fi 启停等策略满足多样化启停需求
-- **巡检保活**：默认 60 秒巡检一次（可配置 10~86400 秒），自动拉起带 `start` 标签的服务，日志自动轮转
+- **巡检保活**：默认 60 秒巡检一次（可配置 10\~86400 秒），自动拉起带 auto 标签的服务，日志自动轮转
 - 下载与更新：支持来源于 GitHub 仓库的二进制/运行环境文件下载、更新，可按每小时/天/周检查版本，可开启自动更新，替换失败自动回滚
 
 > [!TIP]
@@ -78,8 +78,6 @@
 
 ## 项目文档
 
-完整使用说明与开发文档见 [https://limpidmo.github.io/SvcHub](https://limpidmo.github.io/SvcHub)。
-
 - [简介](https://limpidmo.github.io/SvcHub/guide/) — 模块定位与基本概念
 - [启停功能](https://limpidmo.github.io/SvcHub/guide/features) — 定时 / 亮屏 / Wi-Fi 启停与优先级
 - [巡检保活](https://limpidmo.github.io/SvcHub/guide/keepalive) — 巡检间隔与服务保活机制
@@ -98,7 +96,7 @@
 - 所有脚本为 POSIX sh，兼容 Android `/system/bin/sh`
 - 玩机有风险，请自行备份数据。代码全公开，请自行检阅后按需刷入
 
-## Star History
+## Star 历史
 若你觉得好用，欢迎给仓库来个 Star ⭐，你的支持是更新维护的最大动力~
 
 <div align="center">

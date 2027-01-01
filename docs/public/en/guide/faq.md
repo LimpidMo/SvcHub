@@ -51,15 +51,15 @@ This module does not change binary file permissions. Run `chmod +x ./xxx` yourse
 
 ## Magisk users cannot find the WebUI entry
 
-Magisk has no manager Action entry. A fresh install enables external access by default. Visit `http://127.0.0.1:5555` with the default password `admin`. The first login forces a password change. KernelSU and APatch start with web access off. Change the password in the manager to enable it.
+Magisk has no manager Action entry. A fresh install enables external access by default. Visit `http://127.0.0.1:8888` with the default password `admin`. The first login forces a password change. KernelSU and APatch start with web access off. Change the password in the manager to enable it.
 
 ## Services do not auto-start on boot after turning off "Patrol keep-alive"
 
-The patrol keep-alive switch controls periodic revival. It does not control the first boot round. If services still do not start on boot, check the green `start` tag on the config page. Also check for a stop window, a screen-off whitelist or a Wi-Fi strategy that blocks the start.
+The patrol keep-alive switch controls periodic revival. It does not control the first boot round. If services still do not start on boot, check the green `auto` tag on the config page. Also check for a stop window, a screen-off whitelist or a Wi-Fi strategy that blocks the start.
 
 ## My manually started service was killed automatically
 
-Patrol keep-alive never performs stop operations and never kills `stop`-tagged services, precisely so temporarily started services are not killed by mistake. If it was killed, check whether a scheduled stop window, screen-off (outside the whitelist) or the Wi-Fi disconnect group matched.
+Patrol keep-alive never performs stop operations and never kills services without the `auto` tag, precisely so temporarily started services are not killed by mistake. If it was killed, check whether a scheduled stop window, screen-off (outside the whitelist) or the Wi-Fi disconnect group matched.
 
 ## The new patrol interval does not take effect
 

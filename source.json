@@ -28,7 +28,24 @@
       "name": "magpie",
       "port": "3430",
       "auto": true,
-      "cmd": "export MAGPIE_BUN=\"$PWD/bin/bun\"\n# 手动下载bun解压放入magpie文件夹的注释掉上行取消注释下行\n#export MAGPIE_BUN=\"$PWD/magpie/bun\"\ncd magpie\nchmod +x ./magpie-cli-android-arm64\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\n./magpie-cli-android-arm64 web --no-open",
+      "cmd": "# 默认使用资源下载页安装的 bun（位于服务目录 bin 下）\nexport MAGPIE_BUN=\"$PWD/bin/bun\"\n# 手动下载bun解压放入magpie文件夹的注释掉上行取消注释下行\n#export MAGPIE_BUN=\"$PWD/magpie/bun\"\ncd magpie\nchmod +x ./magpie-cli-android-arm64\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\n# 注释下一行 key 则由程序生成 ，自行查看运行日志获取\nexport MAGPIE_WEB_KEY=\"你的16位网页登录长密码\"\n./magpie-cli-android-arm64 web --no-open",
+      "cfg": "",
+      "end": ""
+    }
+  },
+  {
+    "name": "moepie",
+    "author": "lingqiqi5211",
+    "desc": "Magpie 维护分支，本地 AI 网关，兼容 magpie 插件生态",
+    "repo": "lingqiqi5211/moepie",
+    "asset": "moepie-cli-android-arm64",
+    "mode": "raw",
+    "import": {
+      "kind": "binary",
+      "name": "moepie",
+      "port": "3430",
+      "auto": true,
+      "cmd": "# 默认使用资源下载页安装的 bun（位于服务目录 bin 下）\nexport MAGPIE_BUN=\"$PWD/bin/bun\"\ncd moepie\nchmod +x ./moepie-cli-android-arm64\n# 设置环境变量（把配置写到当前目录下的）\nexport HOME=$PWD\nexport XDG_CONFIG_HOME=$PWD/.config\nexport XDG_DATA_HOME=$PWD/.local/share\nexport XDG_CACHE_HOME=$PWD/.cache\n# 注释下一行则 key 由程序生成 ，自行查看运行日志获取\nexport MAGPIE_WEB_KEY=\"你的16位网页登录长密码\"\n# 若需局域网使用加 --lan 参数并自行配置证书\n./moepie-cli-android-arm64 web --no-open",
       "cfg": "",
       "end": ""
     }
@@ -45,7 +62,7 @@
       "name": "wb2api",
       "port": "7863",
       "auto": true,
-      "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\ncd wb2api\nchmod +x ./wb2api\n./wb2api",
+      "cmd": "cd wb2api\nchmod +x ./wb2api\n./wb2api",
       "cfg": "",
       "end": ""
     }
@@ -68,6 +85,23 @@
     }
   },
   {
+    "name": "sing-box",
+    "author": "SagerNet",
+    "desc": "高性能通用代理内核，支持多种协议与规则路由",
+    "repo": "SagerNet/sing-box",
+    "asset": "sing-box-{ver}-android-arm64.tar.gz",
+    "mode": "unzip",
+    "import": {
+      "kind": "binary",
+      "name": "sing-box",
+      "port": "9090",
+      "auto": true,
+      "cmd": "cd sing-box\nchmod +x ./sing-box\n# 先把配置文件放到当前目录 config.json，可先校验语法\n# ./sing-box check -c config.json\n./sing-box run -c config.json",
+      "cfg": "",
+      "end": ""
+    }
+  },
+  {
     "name": "stash",
     "author": "stashapp",
     "desc": "本地媒体管理服务器，支持视频预览与元数据刮削",
@@ -79,7 +113,7 @@
       "name": "stash",
       "port": "9999",
       "auto": true,
-      "cmd": "export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\n# 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留\nexport PATH=$PWD\ncd stash\nchmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe\n./stash-linux-arm64v8",
+      "cmd": "# 若使用资源下载页安装的 ffmpeg 可注释下行，手动下载解压到 stash 文件夹的则保留\nexport PATH=$PWD\ncd stash\nchmod +x ./stash-linux-arm64v8 ./ffmpeg ./ffprobe\n./stash-linux-arm64v8",
       "cfg": "",
       "end": ""
     }
@@ -96,7 +130,7 @@
       "name": "fast-note-sync-service",
       "port": "9000",
       "auto": true,
-      "cmd": "# 使用 Termux 的CA证书解决备份、更新检查等问题\nexport SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem\ncd fast-note-sync-service\nchmod +x ./fast-note-sync-service\n./fast-note-sync-service run",
+      "cmd": "cd fast-note-sync-service\nchmod +x ./fast-note-sync-service\n./fast-note-sync-service run",
       "cfg": "",
       "end": ""
     }
@@ -216,6 +250,23 @@
       "port": "9876",
       "auto": true,
       "cmd": "cd ddns-go\nchmod +x ./ddns-go\nif [ ! -f ddns_go_config.yaml ]; then touch ddns_go_config.yaml; fi\n./ddns-go -c ddns_go_config.yaml -dns 223.5.5.5",
+      "cfg": "",
+      "end": ""
+    }
+  },
+  {
+    "name": "cloudflared",
+    "author": "cloudflare",
+    "desc": "Cloudflare Tunnel 客户端，无需公网 IP 将本机服务暴露到公网",
+    "repo": "cloudflare/cloudflared",
+    "asset": "cloudflared-linux-arm64",
+    "mode": "raw",
+    "import": {
+      "kind": "binary",
+      "name": "cloudflared",
+      "port": "",
+      "auto": true,
+      "cmd": "cd cloudflared\nchmod +x ./cloudflared-linux-arm64\n# 在 cloudflared 文件夹创建 token.txt 并填入你的 token 或使用 --token <Token值>\n./cloudflared-linux-arm64 tunnel run --protocol http2 --token-file ./token.txt",
       "cfg": "",
       "end": ""
     }

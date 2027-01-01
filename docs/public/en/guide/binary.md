@@ -13,7 +13,7 @@ Most binary service files on this page come from GitHub repositories or other tr
   - Flags like `--port` or `--data` do not work for every service. Check the project's own documentation.
   - The port field is only a label. The service's own configuration decides the listening port. Not every port serves a web page.
 - **Additional notes**
-  - Some services need DNS resolution. Mount the DNS resolver config during SvcHub installation as needed. For SSL certificates, install Termux's CA bundle with `pkg update && pkg install ca-certificates -y` and prepend `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem` to the service command. You can also obtain a trusted certificate yourself.
+  - Some services need DNS resolution. Mount the DNS resolver config during SvcHub installation as needed. Binary services use the system CA certificates by default. If a service still fails certificate checks, install Termux's CA bundle as a fallback with `pkg update && pkg install ca-certificates -y` and prepend `export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem` to the service command. You can also obtain a trusted certificate yourself.
   - Service configurations change between versions, so these examples can become outdated or incompatible. Trust the live project documentation. This page covers basic configurations only.
 - Download files from the corresponding repository's Releases.
 - If you find a service useful, star its repository to support its releases.
@@ -42,6 +42,7 @@ export HOME=$PWD
 export XDG_CONFIG_HOME=$PWD/.config
 export XDG_DATA_HOME=$PWD/.local/share
 export XDG_CACHE_HOME=$PWD/.cache
+# if this variable is unset, the program generates a key; check the run log to find it
 export MAGPIE_WEB_KEY="your-16-char-web-login-password"
 # uncomment when using a manually downloaded bun
 #chmod +x ./bun
@@ -49,17 +50,40 @@ export MAGPIE_WEB_KEY="your-16-char-web-login-password"
 ./magpie-cli-android-arm64 web --no-open
 ```
 
+### moepie local AI gateway
+
+- **About**: a maintained fork of [yetone/magpie](https://github.com/yetone/magpie). It removes built-in sponsor promotions, uses Cat-Pie branding, adds a portable data directory, and stays compatible with magpie plugins.
+- **Download**: get `moepie-cli-android-arm64` from the Releases of [lingqiqi5211/moepie](https://github.com/lingqiqi5211/moepie). No extraction needed.
+  - Plugins run on Bun. Install it from the Runtime tab of the resource downloads page.
+- **Name**: `moepie`
+- **Port**: `3430`
+- **Service command**:
+
+```shell
+# uses bun installed from the Runtime tab of the resource downloads page (under the service directory bin)
+export MAGPIE_BUN="$PWD/bin/bun"
+cd moepie
+chmod +x ./moepie-cli-android-arm64
+# set environment variables (write the config into the current folder)
+export HOME=$PWD
+export XDG_CONFIG_HOME=$PWD/.config
+export XDG_DATA_HOME=$PWD/.local/share
+export XDG_CACHE_HOME=$PWD/.cache
+# if this variable is unset, the program generates a key; check the run log to find it
+export MAGPIE_WEB_KEY="your-16-char-web-login-password"
+# for LAN use add --lan and configure the certificate yourself
+./moepie-cli-android-arm64 web --no-open
+```
+
 ### WorkBuddy2API account gateway
 
 - **About**: wraps the AI service behind WorkBuddy accounts into an OpenAI-compatible multi-account API gateway, with a built-in web panel
-- **Download**: [linguo2625469/workbuddy2api-panel (no longer maintained)](https://github.com/linguo2625469/workbuddy2api-panel) or its downstream fork [misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel). Get the latest `wb2api-panel-X.X.X-linux-arm64.tar.gz`, which contains the `wb2api` binary and `config.example.json`.
+- **Download**: [misakano7545/workbuddy2api-panel](https://github.com/misakano7545/workbuddy2api-panel). Get the latest `wb2api-panel-X.X.X-linux-arm64.tar.gz`, which contains the `wb2api` binary and `config.example.json`.
 - **Name**: `wb2api`
 - **Port**: `7863`
 - **Service command**:
 
 ```shell
-# use Termux's CA certificate to solve login issues
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 cd wb2api
 chmod +x ./wb2api
 ./wb2api
@@ -87,6 +111,22 @@ chmod +x ./mihomo
 ./mihomo -d ./ 
 # alternatively use -f to specify a config file
 # mihomo -f config.yaml
+```
+
+### Sing-box proxy core
+
+- **About**: a high-performance universal proxy core supporting multiple protocols and rule-based routing, driven by config files
+- **Download**: [SagerNet/sing-box](https://github.com/SagerNet/sing-box). Get the latest `sing-box-X.X.X-android-arm64.tar.gz`.
+- **Name**: `sing-box`
+- **Port**: `9090` (as configured for the dashboard)
+- **Service command**:
+
+```shell
+cd sing-box
+chmod +x ./sing-box
+# put your config at config.json in the current folder; validate it first if you like
+# ./sing-box check -c config.json
+./sing-box run -c config.json
 ```
 
 ### EasyTier mesh network
@@ -411,6 +451,21 @@ esac
 ```
 :::
 
+### Cloudflared tunnel
+
+- **About**: the Cloudflare Tunnel client. It exposes a local service port to the internet without a public IP.
+- **Download**: get `cloudflared-linux-arm64` from the Releases of [cloudflare/cloudflared](https://github.com/cloudflare/cloudflared). No extraction needed.
+- **Name**: `cloudflared`
+- **Port**: leave empty
+- **Service command**:
+
+```shell
+cd cloudflared
+chmod +x ./cloudflared-linux-arm64
+# create a text file token.txt inside the cloudflared folder and paste your token into it
+./cloudflared-linux-arm64 tunnel run --protocol http2 --token-file ./token.txt
+```
+
 ### DDNS-Go dynamic DNS
 
 - **About**: automatically updates dynamic public IP changes into DNS records, supporting Alibaba Cloud, Tencent Cloud, Cloudflare and more
@@ -548,8 +603,6 @@ password = "password"
 - **Service command**:
 
 ```shell
-# if update checks fail, try Termux's CA certificate
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 # comment out the next line when using ffmpeg installed from the resource downloads page; keep it for manually extracted ffmpeg
 export PATH=$PWD
 cd stash
@@ -584,8 +637,6 @@ chmod +x ./memos
 - **Service command**:
 
 ```shell
-# use Termux's CA certificate to fix backups, update checks and related issues
-export SSL_CERT_FILE=/data/data/com.termux/files/usr/etc/tls/cert.pem
 cd fast-note-sync-service
 chmod +x ./fast-note-sync-service
 ./fast-note-sync-service run
