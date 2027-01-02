@@ -712,5 +712,81 @@ chmod +x ./opentodo-linux-arm64
 **Note**: the first visit to `http://127.0.0.1:8080` creates an account. On a public deployment, finish setup immediately or set `OPENTODO_SETUP_CODE=required`. Data lives in the `data/` folder under the working directory. Moving to another folder loses tasks.
 :::
 
+### Sub-Store subscription manager
+
+- **About**: a subscription manager that merges, filters, deduplicates, sorts and converts subscriptions from multiple sources (Clash, Surge, Loon, etc.). It has a built-in web UI and stores data locally.
+- **Download**:
+  - bun: download from the Runtime tab of the resource downloads page, or manually download from [oven-sh/bun](https://github.com/oven-sh/bun) and extract into the same folder
+  - Automatic: uncomment the `sh upgrade.sh` line and run once to download and update.
+  - Manual: get `sub-store.bundle.js` from [sub-store-org/Sub-Store](https://github.com/sub-store-org/Sub-Store), and the frontend `dist.zip` from [sub-store-org/Sub-Store-Front-End](https://github.com/sub-store-org/Sub-Store-Front-End), extract it as `frontend`. Put both in the same `sub-store` folder, or download and extract from the resource downloads page.
+- **Name**: `sub-store`
+- **Port**: `3001` (web frontend; backend API defaults to 3000)
+- **Service command**:
+
+```shell
+cd sub-store
+# update usage: sh upgrade.sh [proxy]
+# uncomment the next line to update
+# sh upgrade.sh
+
+export SUB_STORE_DATA_BASE_PATH="$PWD"
+export SUB_STORE_FRONTEND_PATH="$SUB_STORE_DATA_BASE_PATH/frontend"
+
+# for LAN access, change 127.0.0.1 below to 0.0.0.0
+export SUB_STORE_BACKEND_API_HOST="127.0.0.1"
+export SUB_STORE_BACKEND_API_PORT="3000"
+export SUB_STORE_FRONTEND_HOST="$SUB_STORE_BACKEND_API_HOST"
+export SUB_STORE_FRONTEND_PORT="3001"
+
+export SUB_STORE_PUSH_SERVICE=""
+# if the frontend is not installed, the official UI also works; clear this to keep the default or use "*" to fix access issues
+export SUB_STORE_CORS_ALLOWED_ORIGINS="https://sub-store.vercel.app,http://127.0.0.1:3001"
+export SUB_STORE_FRONTEND_BACKEND_PATH="/"
+# download from the resource page or extract a manual download into the same folder
+bun sub-store.bundle.js
+```
+
+::: details Put upgrade.sh in the same folder. Click to view the full script.
+```shell
+#!/system/bin/sh
+set -eu
+
+USE_PROXY=0
+case "${1:-}" in
+  proxy) USE_PROXY=1 ;;
+  ""|upgrade) ;;
+  *) echo "用法: sh upgrade.sh [proxy]"; exit 1 ;;
+esac
+
+if [ "$USE_PROXY" = 1 ]; then
+  PREFIX="https://v6.gh-proxy.org/"
+else
+  PREFIX=""
+fi
+
+BACKEND_URL="${PREFIX}https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store.bundle.js"
+FRONTEND_URL="${PREFIX}https://github.com/sub-store-org/Sub-Store-Front-End/releases/latest/download/dist.zip"
+
+cd "$(dirname "$0")" || exit 1
+
+command -v curl >/dev/null 2>&1 || { echo "缺少 curl"; exit 1; }
+command -v unzip >/dev/null 2>&1 || { echo "缺少 unzip"; exit 1; }
+
+echo "[1/2] 下载后端..."
+curl -fL --retry 3 --connect-timeout 15 -o sub-store.bundle.js.tmp "$BACKEND_URL"
+[ -s sub-store.bundle.js.tmp ] || { echo "后端下载为空"; rm -f sub-store.bundle.js.tmp; exit 1; }
+mv -f sub-store.bundle.js.tmp sub-store.bundle.js
+
+echo "[2/2] 下载并更新前端..."
+rm -rf frontend_tmp dist.zip
+curl -fL --retry 3 --connect-timeout 15 -o dist.zip "$FRONTEND_URL"
+unzip -q -o dist.zip -d frontend_tmp
+[ -f frontend_tmp/dist/index.html ] || { echo "前端压缩包结构异常"; rm -rf frontend_tmp dist.zip; exit 1; }
+
+rm -rf frontend
+mv frontend_tmp/dist frontend
+rm -rf frontend_tmp dist.zip
+```
+:::
 
 ## Coming soon

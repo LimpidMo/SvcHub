@@ -716,4 +716,81 @@ chmod +x ./opentodo-linux-arm64
 :::
 
 
+### Sub-Store 订阅管理
+
+- **介绍**：高级订阅管理工具，支持多来源订阅的合并、过滤、去重、排序与格式转换（Clash / Surge / Loon 等），自带 Web 管理界面，数据本地保存
+- **下载**：
+  - bun 下载：使用资源下载的「运行环境」页中下载，或从 [oven-sh/bun](https://github.com/oven-sh/bun) 手动下载解压至同一目录
+  - 自动下载：取消 `sh upgrade.sh` 行注释执行一次下载更新
+  - 手动下载：[sub-store-org/Sub-Store](https://github.com/sub-store-org/Sub-Store) 下载 `sub-store.bundle.js`；前端从 [sub-store-org/Sub-Store-Front-End](https://github.com/sub-store-org/Sub-Store-Front-End) 下载 `dist.zip` 解压为 `frontend`；两者放入同一 `sub-store` 目录，或在资源下载页下载解压
+- **名称**：`sub-store`
+- **端口**：`3001`（Web 前端；后端 API 默认 3000）
+- **服务命令**：
+
+```shell
+cd sub-store
+# 更新用法：sh upgrade.sh [proxy]
+# 需要更新就取消注释下一行
+# sh upgrade.sh
+
+export SUB_STORE_DATA_BASE_PATH="$PWD"
+export SUB_STORE_FRONTEND_PATH="$SUB_STORE_DATA_BASE_PATH/frontend"
+
+# 若需局域网访问，将下面的 127.0.0.1 改为 0.0.0.0
+export SUB_STORE_BACKEND_API_HOST="127.0.0.1"
+export SUB_STORE_BACKEND_API_PORT="3000"
+export SUB_STORE_FRONTEND_HOST="$SUB_STORE_BACKEND_API_HOST"
+export SUB_STORE_FRONTEND_PORT="3001"
+
+export SUB_STORE_PUSH_SERVICE=""
+# 若未安装前端使用官方界面亦可清空保持默认或者 "*" 解决无法访问问题
+export SUB_STORE_CORS_ALLOWED_ORIGINS="https://sub-store.vercel.app,http://127.0.0.1:3001"
+export SUB_STORE_FRONTEND_BACKEND_PATH="/"
+# 使用资源页下载或手动下载解压同一目录下
+bun sub-store.bundle.js
+```
+
+::: details upgrade.sh 放同文件夹下，点击查看完整脚本代码
+```shell
+#!/system/bin/sh
+set -eu
+
+USE_PROXY=0
+case "${1:-}" in
+  proxy) USE_PROXY=1 ;;
+  ""|upgrade) ;;
+  *) echo "用法: sh upgrade.sh [proxy]"; exit 1 ;;
+esac
+
+if [ "$USE_PROXY" = 1 ]; then
+  PREFIX="https://v6.gh-proxy.org/"
+else
+  PREFIX=""
+fi
+
+BACKEND_URL="${PREFIX}https://github.com/sub-store-org/Sub-Store/releases/latest/download/sub-store.bundle.js"
+FRONTEND_URL="${PREFIX}https://github.com/sub-store-org/Sub-Store-Front-End/releases/latest/download/dist.zip"
+
+cd "$(dirname "$0")" || exit 1
+
+command -v curl >/dev/null 2>&1 || { echo "缺少 curl"; exit 1; }
+command -v unzip >/dev/null 2>&1 || { echo "缺少 unzip"; exit 1; }
+
+echo "[1/2] 下载后端..."
+curl -fL --retry 3 --connect-timeout 15 -o sub-store.bundle.js.tmp "$BACKEND_URL"
+[ -s sub-store.bundle.js.tmp ] || { echo "后端下载为空"; rm -f sub-store.bundle.js.tmp; exit 1; }
+mv -f sub-store.bundle.js.tmp sub-store.bundle.js
+
+echo "[2/2] 下载并更新前端..."
+rm -rf frontend_tmp dist.zip
+curl -fL --retry 3 --connect-timeout 15 -o dist.zip "$FRONTEND_URL"
+unzip -q -o dist.zip -d frontend_tmp
+[ -f frontend_tmp/dist/index.html ] || { echo "前端压缩包结构异常"; rm -rf frontend_tmp dist.zip; exit 1; }
+
+rm -rf frontend
+mv frontend_tmp/dist frontend
+rm -rf frontend_tmp dist.zip
+```
+:::
+
 ## 敬请期待

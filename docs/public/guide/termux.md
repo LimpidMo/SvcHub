@@ -215,8 +215,8 @@ export SUB_STORE_FRONTEND_HOST="$SUB_STORE_BACKEND_API_HOST"
 export SUB_STORE_FRONTEND_PORT="3001"
 
 export SUB_STORE_PUSH_SERVICE=""
-# 若未安装前端使用官方界面亦可清空保持默认
-export SUB_STORE_CORS_ALLOWED_ORIGINS="https://sub-store.vercel.app,http://127.0.0.1:3000,http://127.0.0.1:3001"
+# 若未安装前端使用官方界面亦可清空保持默认或者 "*" 解决无法访问问题
+export SUB_STORE_CORS_ALLOWED_ORIGINS="https://sub-store.vercel.app,http://127.0.0.1:3001"
 export SUB_STORE_FRONTEND_BACKEND_PATH="/"
 cd sub-store
 node sub-store.bundle.js

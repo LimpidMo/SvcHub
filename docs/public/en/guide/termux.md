@@ -212,8 +212,8 @@ export SUB_STORE_FRONTEND_HOST="$SUB_STORE_BACKEND_API_HOST"
 export SUB_STORE_FRONTEND_PORT="3001"
 
 export SUB_STORE_PUSH_SERVICE=""
-# if the frontend is not installed, the official UI also works; leave this default
-export SUB_STORE_CORS_ALLOWED_ORIGINS="https://sub-store.vercel.app,http://127.0.0.1:3000,http://127.0.0.1:3001"
+# if the frontend is not installed, the official UI also works; clear this to keep the default or use "*" to fix access issues
+export SUB_STORE_CORS_ALLOWED_ORIGINS="https://sub-store.vercel.app,http://127.0.0.1:3001"
 export SUB_STORE_FRONTEND_BACKEND_PATH="/"
 cd sub-store
 node sub-store.bundle.js
